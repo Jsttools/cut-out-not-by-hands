@@ -897,7 +897,7 @@ function Result({
 }) {
   return (
     <div className="rounded-card border border-line bg-bg p-4" data-testid="verdict">
-      <h2 className="font-display text-2xl text-gold">{won ? "The true march" : "Out of order"}</h2>
+      <h2 className="font-display text-2xl text-gold">{won ? "Correct, at that point in time" : "Out of order"}</h2>
       <p className="mt-2 text-sm leading-relaxed text-muted">
         {won
           ? "The stone struck the image on its feet of iron and of clay and crushed them."
