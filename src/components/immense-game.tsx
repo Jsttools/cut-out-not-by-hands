@@ -723,6 +723,9 @@ function IntroScreen({ onDone }: { onDone: () => void }) {
         ref={videoRef}
         className="intro-video"
         src={`${import.meta.env.BASE_URL}immense-intro.mp4`}
+        poster={`${import.meta.env.BASE_URL}immense-intro.jpg`}
+        width={448}
+        height={672}
         autoPlay
         muted
         playsInline
