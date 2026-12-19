@@ -27,8 +27,10 @@ type Strike = {
 };
 
 type Path = {
-  fromX: number;
-  fromY: number;
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
   toX: number;
   toY: number;
 };
@@ -41,9 +43,13 @@ type Dust = {
 };
 
 const VERSE_MS = 4000;
-const WIN_IMPACT = 2.7 / 5.2;
-const WIN_FOCUS_END = 3.4 / 5.2;
-const WIN_BREAK = 3.4 / 5.2;
+const CLIP = 7.8;
+const ORBIT_S = 4.6;
+const IMPACT_S = 5.5;
+const HOLD_S = 6.2;
+const WIN_IMPACT = IMPACT_S / CLIP;
+const WIN_FOCUS_END = HOLD_S / CLIP;
+const WIN_BREAK = HOLD_S / CLIP;
 const VERSE_34 =
   "You looked on until a stone was cut out, not by hands, and it struck the image on its feet of iron and of clay and crushed them.";
 
@@ -62,17 +68,39 @@ function easeInOut(t: number): number {
   return x < 0.5 ? 2 * x * x : 1 - ((-2 * x + 2) ** 2) / 2;
 }
 
-function cameraMove(progress: number, impacted: boolean): { zoom: number; lift: number } {
-  const approach = easeInOut(clamp01((progress / WIN_IMPACT - 0.62) / 0.38));
-  if (!impacted && progress < WIN_IMPACT) {
-    return { zoom: 1 + 0.22 * approach, lift: -18 * approach };
-  }
+function cameraMove(progress: number): { zoom: number; lift: number } {
+  if (progress < WIN_IMPACT) return { zoom: 1, lift: 0 };
   if (progress < WIN_FOCUS_END) {
     const t = easeInOut(clamp01((progress - WIN_IMPACT) / (WIN_FOCUS_END - WIN_IMPACT)));
-    return { zoom: 1.22 + (1.58 - 1.22) * t, lift: -18 + (-58 - -18) * t };
+    return { zoom: 1 + 0.55 * t, lift: -48 * t };
   }
   const t = 1 - (1 - clamp01((progress - WIN_FOCUS_END) / (1 - WIN_FOCUS_END))) ** 2;
-  return { zoom: 1.58 + (1 - 1.58) * t, lift: -58 * (1 - t) };
+  return { zoom: 1.55 + (1 - 1.55) * t, lift: -48 * (1 - t) };
+}
+
+function stoneAt(
+  progress: number,
+  path: Path,
+  orbitEnd: number,
+  impact: number,
+): { x: number; y: number; behind: boolean } {
+  const start = -Math.PI / 2;
+  if (progress <= orbitEnd) {
+    const angle = start + (progress / orbitEnd) * Math.PI * 2;
+    return {
+      x: path.cx + Math.cos(angle) * path.rx,
+      y: path.cy + Math.sin(angle) * path.ry,
+      behind: Math.cos(angle) < -0.05,
+    };
+  }
+  const u = easeInOut(clamp01((progress - orbitEnd) / Math.max(0.001, impact - orbitEnd)));
+  const x0 = path.cx + Math.cos(start) * path.rx;
+  const y0 = path.cy + Math.sin(start) * path.ry;
+  return {
+    x: x0 + (path.toX - x0) * u,
+    y: y0 + (path.toY - y0) * u,
+    behind: false,
+  };
 }
 
 function makeDust(): Dust[] {
@@ -164,12 +192,17 @@ export function ImmenseGame() {
   const measurePath = useCallback((): Path => {
     const scene = sceneRef.current?.getBoundingClientRect();
     const feet = feetRef.current?.getBoundingClientRect();
-    if (!scene || !feet) {
-      return { fromX: 640, fromY: 28, toX: 180, toY: 320 };
+    const frame = sceneRef.current?.querySelector(".statue-frame")?.getBoundingClientRect();
+    if (!scene || !feet || !frame) {
+      return { cx: 360, cy: 280, rx: 90, ry: 220, toX: 360, toY: 480 };
     }
+    const cx = frame.left + frame.width / 2 - scene.left;
+    const cy = frame.top + frame.height / 2 - scene.top;
     return {
-      fromX: scene.width - 48,
-      fromY: 32,
+      cx,
+      cy,
+      rx: Math.max(36, Math.min(frame.width * 0.9 + 28, cx - 16, scene.width - cx - 16)),
+      ry: Math.max(48, Math.min(frame.height * 0.46, cy - 14, scene.height - cy - 14)),
       toX: feet.left + feet.width * 0.5 - scene.left,
       toY: feet.top + feet.height * 0.78 - scene.top,
     };
@@ -254,28 +287,28 @@ export function ImmenseGame() {
 
       if (win) {
         local += dt;
-        progress = Math.min(1, local / 5.2);
-        if (!impacted && local >= 2.7) {
+        progress = Math.min(1, local / CLIP);
+        if (!impacted && local >= IMPACT_S) {
           impacted = true;
           trauma = 1;
           setDust(makeDust());
           sfxImpact(true);
         }
-        if (local >= 5.2) {
+        if (local >= CLIP) {
           setStrike({ progress: 1, trauma: 0, impacted: true });
           finishStrike();
           return;
         }
       } else {
         local += dt;
-        progress = Math.min(1, local / 4.4);
-        if (!impacted && local >= 2.9) {
+        progress = Math.min(1, local / 6.4);
+        if (!impacted && local >= 5.5) {
           impacted = true;
           trauma = 0.55;
           setDust(makeDust());
           sfxImpact(false);
         }
-        if (local >= 4.4) {
+        if (local >= 6.4) {
           setStrike({ progress: 1, trauma: 0, impacted: true });
           finishStrike();
           return;
@@ -411,26 +444,22 @@ export function ImmenseGame() {
   const breaking =
     verdict === true && strike.impacted && (strike.progress >= WIN_BREAK || phase === "fallen");
   const zooming = verdict === true && (phase === "striking" || phase === "fallen");
-  const camera = zooming ? cameraMove(strike.progress, strike.impacted) : { zoom: 1, lift: 0 };
+  const camera = zooming ? cameraMove(strike.progress) : { zoom: 1, lift: 0 };
   const shake = strike.trauma * strike.trauma;
   const now = strike.trauma > 0.02 ? performance.now() : 0;
 
-  const flightT = verdict
-    ? clamp01(strike.progress / WIN_IMPACT)
-    : clamp01(strike.progress / 0.66);
-  const eased = easeInOut(flightT);
-  const after = strike.impacted ? clamp01((strike.progress - 0.38) / 0.62) : 0;
-  const stoneX = path ? path.fromX + (path.toX - path.fromX) * eased : 0;
-  const stoneY = path ? path.fromY + (path.toY - path.fromY) * eased : 0;
-  const stoneScale = !strike.impacted ? 0.75 + 0.55 * flightT : verdict ? 1.45 : 1.05 - after * 0.2;
+  const orbitEnd = verdict ? ORBIT_S / CLIP : ORBIT_S / 6.4;
+  const impactAt = verdict ? WIN_IMPACT : 5.5 / 6.4;
+  const stone = path ? stoneAt(strike.progress, path, orbitEnd, impactAt) : null;
+  const stoneX = stone?.x ?? 0;
+  const stoneY = stone?.y ?? 0;
+  const stoneScale = !strike.impacted ? 0.9 + 0.25 * clamp01(strike.progress / impactAt) : verdict ? 1.35 : 1;
   const stoneOpacity =
     phase === "striking" || (verdict === true && phase === "fallen")
-      ? strike.progress > 0.01
-        ? verdict
+      ? strike.progress > 0.001
+        ? verdict || !strike.impacted
           ? 1
-          : strike.impacted
-            ? 1 - after
-            : 1
+          : 1 - clamp01((strike.progress - impactAt) / 0.2)
         : 0
       : 0;
   const readingVerse = VERSE_34;
@@ -580,7 +609,8 @@ export function ImmenseGame() {
                     left: stoneX,
                     top: stoneY,
                     opacity: stoneOpacity,
-                    transform: `translate(-50%, -50%) scale(${stoneScale}) rotate(${flightT * 28}deg)`,
+                    zIndex: stone?.behind ? 4 : 30,
+                    transform: `translate(-50%, -50%) scale(${stoneScale})`,
                   }}
                   aria-hidden="true"
                 />
@@ -686,8 +716,8 @@ function TitleScreen({ best, onBegin }: { best: number | null; onBegin: () => vo
         </button>
         <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted sm:mt-5 sm:text-base">
           Drag each name onto the image, in any order. The part you touch takes that metal. When the
-          timer ends, Daniel 2:34 stays for a moment. Then a stone flies from the top right, straight
-          into the feet.
+          timer ends, Daniel 2:34 stays for a moment. Then a stone circles the image once and strikes
+          the feet.
         </p>
         <p className="mt-4 text-sm text-muted">
           {best == null ? "No fall recorded yet." : `Best fall ${formatElapsed(best)}`}

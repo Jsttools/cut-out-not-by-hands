@@ -196,6 +196,7 @@
 
 .statue-frame {
   position: relative;
+  z-index: 10;
   height: 100%;
   width: auto;
   aspect-ratio: 375 / 1202;
@@ -408,7 +409,7 @@
 }
 
 .is-breaking .statue-hit {
-  animation: shatter 1.8s cubic-bezier(0.45, 0.02, 0.62, 1) forwards;
+  animation: shatter 1.6s cubic-bezier(0.45, 0.02, 0.62, 1) forwards;
   animation-delay: calc((4 - var(--i)) * 40ms);
 }
 
