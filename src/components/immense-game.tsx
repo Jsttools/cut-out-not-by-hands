@@ -166,11 +166,11 @@ export function ImmenseGame() {
     const scene = sceneRef.current?.getBoundingClientRect();
     const feet = feetRef.current?.getBoundingClientRect();
     if (!scene || !feet) {
-      return { fromX: 24, fromY: 120, toX: 180, toY: 320 };
+      return { fromX: 640, fromY: 28, toX: 180, toY: 320 };
     }
     return {
-      fromX: 28,
-      fromY: scene.height * 0.46,
+      fromX: scene.width - 48,
+      fromY: 32,
       toX: feet.left + feet.width * 0.5 - scene.left,
       toY: feet.top + feet.height * 0.78 - scene.top,
     };
@@ -442,9 +442,9 @@ export function ImmenseGame() {
     : clamp01((strike.progress - 0.02) / 0.36);
   const eased = verdict ? flightT : 1 - Math.pow(1 - flightT, 3);
   const after = strike.impacted ? clamp01((strike.progress - 0.38) / 0.62) : 0;
-  const stoneX = path ? path.fromX + (path.toX - path.fromX) * eased : 0;
-  const arc = Math.sin(flightT * Math.PI) * (verdict ? 70 : 72);
-  const stoneY = path ? path.fromY + (path.toY - path.fromY) * eased - arc : 0;
+  const bow = Math.sin(flightT * Math.PI) * 64;
+  const stoneX = path ? path.fromX + (path.toX - path.fromX) * eased - (verdict ? bow : 0) : 0;
+  const stoneY = path ? path.fromY + (path.toY - path.fromY) * eased - (verdict ? 0 : bow * 0.35) : 0;
   const stoneScale = !strike.impacted ? 0.75 + 0.55 * flightT : verdict ? 1.45 : 1.05 - after * 0.2;
   const stoneOpacity =
     phase === "striking" || (verdict === true && phase === "fallen")
