@@ -836,28 +836,145 @@ function IntroScreen({ onDone }: { onDone: () => void }) {
   );
 }
 
+const LANGUAGES = [
+  ["en", "English"],
+  ["es", "Español"],
+  ["pt", "Português"],
+  ["fr", "Français"],
+  ["de", "Deutsch"],
+  ["it", "Italiano"],
+  ["ru", "Русский"],
+  ["zh-CN", "中文"],
+  ["ja", "日本語"],
+  ["ko", "한국어"],
+  ["ar", "العربية"],
+  ["hi", "हिन्दी"],
+  ["tl", "Filipino"],
+  ["sw", "Kiswahili"],
+] as const;
+
+type GoogleTranslateApi = {
+  translate: {
+    TranslateElement: new (
+      options: { pageLanguage: string; autoDisplay: boolean },
+      elementId: string,
+    ) => void;
+  };
+};
+
+declare global {
+  interface Window {
+    google?: GoogleTranslateApi;
+    googleTranslateElementInit?: () => void;
+  }
+}
+
+function LanguageButton() {
+  const [open, setOpen] = useState(false);
+  const pending = useRef<string | null>(null);
+
+  const apply = (code: string) => {
+    const select = document.querySelector<HTMLSelectElement>(".goog-te-combo");
+    if (!select) return false;
+    select.value = code;
+    select.dispatchEvent(new Event("change"));
+    document.body.style.top = "0";
+    return true;
+  };
+
+  const ensureWidget = () => {
+    const host = document.getElementById("google_translate_element");
+    if (!host) return;
+    const start = () => {
+      const google = window.google;
+      if (!google?.translate?.TranslateElement || host.childElementCount > 0) return;
+      new google.translate.TranslateElement({ pageLanguage: "en", autoDisplay: false }, host.id);
+    };
+    window.googleTranslateElementInit = start;
+    if (window.google?.translate?.TranslateElement) {
+      start();
+      return;
+    }
+    if (document.querySelector("script[data-google-translate]")) return;
+    const script = document.createElement("script");
+    script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+    script.async = true;
+    script.dataset.googleTranslate = "true";
+    document.body.appendChild(script);
+  };
+
+  const choose = (code: string) => {
+    pending.current = code;
+    ensureWidget();
+    if (apply(code)) {
+      pending.current = null;
+      setOpen(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    ensureWidget();
+    const timer = window.setInterval(() => {
+      const code = pending.current;
+      if (!code) return;
+      if (apply(code)) {
+        pending.current = null;
+        setOpen(false);
+      }
+    }, 300);
+    return () => window.clearInterval(timer);
+  }, [open]);
+
+  return (
+    <div className="language-control">
+      <button
+        type="button"
+        className="action rounded-card border border-line bg-surface px-5 py-4 font-display text-xl tracking-wide text-gold"
+        aria-expanded={open}
+        aria-controls="language-menu"
+        onClick={() => setOpen((value) => !value)}
+      >
+        Language
+      </button>
+      <div id="google_translate_element" className="google-translate-host" />
+      {open ? (
+        <div id="language-menu" className="language-menu" role="menu">
+          {LANGUAGES.map(([code, label]) => (
+            <button key={code} type="button" role="menuitem" className="language-option" onClick={() => choose(code)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function TitleScreen({ best, onBegin }: { best: number | null; onBegin: () => void }) {
   return (
     <div className="mx-auto grid min-h-screen w-full max-w-6xl grid-cols-[minmax(0,1fr)_9rem] items-center gap-4 px-4 py-8 sm:grid-cols-[minmax(0,1fr)_15rem] md:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12 lg:py-10">
       <div className="max-w-xl">
-        <p className="font-display text-xs tracking-widest text-gold uppercase">Five kingdoms</p>
-        <h1 className="mt-3 font-display text-3xl leading-tight text-balance sm:text-5xl lg:text-6xl">
+        <p className="font-display text-sm tracking-widest text-gold uppercase">Five kingdoms</p>
+        <h1 className="mt-3 font-display text-4xl leading-tight text-balance sm:text-5xl lg:text-6xl">
           Rise and Fall of an Immense Image
         </h1>
-        <button
-          type="button"
-          className="action mt-5 w-full rounded-card bg-gold px-6 py-3 font-display text-base tracking-wide text-bg sm:mt-6 sm:w-auto"
-          data-testid="begin"
-          onClick={onBegin}
-        >
-          Start the march
-        </button>
-        <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted sm:mt-5 sm:text-base">
-          Drag each name onto the image, in any order. The part you touch takes that metal. When the
-          timer ends, Daniel 2:34 stays for a moment. If the march is true, the stone strikes the
-          feet and the image falls.
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            className="action rounded-card bg-gold px-8 py-4 font-display text-2xl tracking-wide text-bg"
+            data-testid="begin"
+            onClick={onBegin}
+          >
+            Start
+          </button>
+          <LanguageButton />
+        </div>
+        <p className="mt-5 max-w-lg text-lg leading-relaxed text-fg sm:text-xl">
+          Drag each name onto the image. When the timer ends, if the order is correct, see Daniel
+          2:34, 45 in action.
         </p>
-        <p className="mt-4 text-sm text-muted">
+        <p className="mt-4 text-base text-muted">
           {best == null ? "No fall recorded yet." : `Best fall ${formatElapsed(best)}`}
         </p>
       </div>
@@ -865,7 +982,7 @@ function TitleScreen({ best, onBegin }: { best: number | null; onBegin: () => vo
         type="button"
         className="title-plate w-full rounded-card border border-line bg-surface px-2 pt-3 pb-2 text-left sm:px-3 sm:pt-4 sm:pb-3"
         onClick={onBegin}
-        aria-label="Start the march"
+        aria-label="Start"
       >
         <img
           src={`${import.meta.env.BASE_URL}immense-title.gif`}

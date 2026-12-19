@@ -342,6 +342,56 @@
   margin-inline: auto;
 }
 
+.language-control {
+  position: relative;
+}
+
+.google-translate-host {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.language-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  display: grid;
+  min-width: 12rem;
+  max-height: min(18rem, 50vh);
+  overflow: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 0.8rem;
+  background: var(--color-bg);
+  padding: 0.35rem;
+}
+
+.language-option {
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  font-size: 1.05rem;
+  color: var(--color-fg);
+}
+
+.language-option:hover,
+.language-option:focus-visible {
+  background: var(--color-surface);
+  color: var(--color-gold);
+}
+
+iframe.skiptranslate,
+.goog-te-banner-frame {
+  display: none !important;
+}
+
+body {
+  top: 0 !important;
+}
+
 .title-statue {
   max-height: min(54vh, 32rem);
 }
