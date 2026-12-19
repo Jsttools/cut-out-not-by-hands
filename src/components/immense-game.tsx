@@ -16,7 +16,7 @@ import {
   shufflePowers,
   type PowerId,
 } from "@/game/powers";
-import { sfxCut, sfxImpact, sfxPlace, sfxTick, unlockAudio } from "@/game/audio";
+import { sfxCut, sfxImpact, sfxMarch, sfxMetal, sfxTick, unlockAudio } from "@/game/audio";
 
 type Phase = "intro" | "title" | "help" | "playing" | "reading" | "striking" | "triumph" | "fallen" | "standing";
 
@@ -334,16 +334,14 @@ export function ImmenseGame() {
 
   const place = useCallback((id: PowerId, index: number) => {
     if (phaseRef.current !== "playing") return;
-    let changed = false;
-    setSlots((prev) => {
-      const next = placeOnImage(prev, id, index);
-      changed = next.some((value, i) => value !== prev[i]);
-      return changed ? next : prev;
-    });
-    if (changed) {
-      unlockAudio();
-      sfxPlace();
-    }
+    const prev = slotsRef.current;
+    const next = placeOnImage(prev, id, index);
+    if (next.every((value, i) => value === prev[i])) return;
+    setSlots(next);
+    unlockAudio();
+    const correct = POWERS[index]?.id === id;
+    sfxMetal(id, correct);
+    if (correct && isCorrectOrder(next)) sfxMarch();
   }, []);
 
   const lift = useCallback((id: PowerId) => {
@@ -614,6 +612,20 @@ export function ImmenseGame() {
                     </button>
                   );
                 })}
+                {phase === "playing" && best != null ? (
+                  <>
+                    <div
+                      className={cx("pace-mark", DURATION - secondsLeft > best && "is-late")}
+                      style={{ top: `${Math.min(98, ((DURATION - secondsLeft) / DURATION) * 100)}%` }}
+                    />
+                    <div
+                      className="best-mark"
+                      style={{ top: `${Math.min(96, Math.max(3, (best / DURATION) * 100))}%` }}
+                    >
+                      <span>Best {formatElapsed(best)}</span>
+                    </div>
+                  </>
+                ) : null}
               </div>
               </div>
               </div>

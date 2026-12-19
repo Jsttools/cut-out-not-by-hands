@@ -224,6 +224,43 @@
   }
 }
 
+.best-mark,
+.pace-mark {
+  position: absolute;
+  z-index: 15;
+  left: 0;
+  right: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.best-mark {
+  border-top: 2px solid var(--color-gold);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-gold) 65%, transparent);
+}
+
+.best-mark span {
+  position: absolute;
+  right: 0.1rem;
+  top: 0.2rem;
+  color: var(--color-gold);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.pace-mark {
+  z-index: 14;
+  left: 10%;
+  right: 10%;
+  border-top: 1px solid color-mix(in srgb, white 60%, transparent);
+}
+
+.pace-mark.is-late {
+  border-top-color: var(--color-ember);
+}
+
 .statue-hit {
   position: absolute;
   left: 0;

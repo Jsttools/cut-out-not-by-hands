@@ -1,3 +1,5 @@
+import type { PowerId } from "@/game/powers";
+
 let ctx: AudioContext | null = null;
 
 function context(): AudioContext | null {
@@ -54,9 +56,27 @@ function tone(
   }
 }
 
-export function sfxPlace(): void {
-  tone(520, 0.07, "triangle", 0.045);
-  tone(780, 0.1, "sine", 0.03, 0.02);
+const METAL_NOTE: Record<PowerId, number> = {
+  babylon: 523.25,
+  medo: 587.33,
+  greece: 659.25,
+  rome: 783.99,
+  anglo: 880,
+};
+
+export function sfxMetal(id: PowerId, correct: boolean): void {
+  if (!correct) {
+    tone(146, 0.08, "triangle", 0.04, 0, 88);
+    return;
+  }
+  tone(METAL_NOTE[id], 0.18, "sine", 0.04);
+}
+
+export function sfxMarch(): void {
+  tone(523.25, 0.16, "sine", 0.03, 0.16);
+  tone(659.25, 0.16, "sine", 0.028, 0.28);
+  tone(783.99, 0.2, "sine", 0.026, 0.4);
+  tone(1046.5, 0.32, "triangle", 0.03, 0.54);
 }
 
 export function sfxTick(): void {
