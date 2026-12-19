@@ -18,7 +18,7 @@ import {
 } from "@/game/powers";
 import { sfxCut, sfxImpact, sfxPlace, sfxTick, unlockAudio } from "@/game/audio";
 
-type Phase = "intro" | "title" | "playing" | "reading" | "striking" | "fallen" | "standing";
+type Phase = "intro" | "title" | "playing" | "reading" | "striking" | "triumph" | "fallen" | "standing";
 
 type Strike = {
   progress: number;
@@ -230,8 +230,9 @@ export function ImmenseGame() {
     if (phase !== "reading") return;
     const timer = window.setTimeout(() => {
       if (phaseRef.current !== "reading") return;
-      phaseRef.current = "striking";
-      setPhase("striking");
+      const next = isCorrectOrder(slotsRef.current) ? "triumph" : "striking";
+      phaseRef.current = next;
+      setPhase(next);
     }, VERSE_MS);
     return () => window.clearTimeout(timer);
   }, [phase]);
@@ -471,6 +472,16 @@ export function ImmenseGame() {
         <IntroScreen onDone={() => setPhase("title")} />
       ) : phase === "title" ? (
         <TitleScreen best={best} onBegin={startRound} />
+      ) : phase === "triumph" || (phase === "fallen" && verdict) ? (
+        <FallScreen
+          playing={phase === "triumph"}
+          slots={slots}
+          best={best}
+          elapsed={lastElapsed}
+          showResult={phase === "fallen"}
+          onEnded={finishStrike}
+          onAgain={startRound}
+        />
       ) : (
         <div className="play-screen">
           <header className="play-head">
@@ -700,6 +711,81 @@ export function ImmenseGame() {
   );
 }
 
+function FallScreen({
+  playing,
+  slots,
+  best,
+  elapsed,
+  showResult,
+  onEnded,
+  onAgain,
+}: {
+  playing: boolean;
+  slots: readonly (PowerId | null)[];
+  best: number | null;
+  elapsed: number | null;
+  showResult: boolean;
+  onEnded: () => void;
+  onAgain: () => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const ended = useRef(false);
+  const finish = () => {
+    if (ended.current) return;
+    ended.current = true;
+    onEnded();
+  };
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !playing) return;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.setAttribute("playsinline", "");
+    video.setAttribute("webkit-playsinline", "true");
+    const start = () => {
+      const pending = video.play();
+      if (pending) pending.catch(() => {});
+    };
+    if (video.readyState >= 2) start();
+    else video.addEventListener("loadeddata", start, { once: true });
+    return () => video.removeEventListener("loadeddata", start);
+  }, [playing]);
+
+  return (
+    <div className="intro-screen">
+      <video
+        ref={videoRef}
+        className="intro-video"
+        src={`${import.meta.env.BASE_URL}immense-fall.mp4`}
+        poster={`${import.meta.env.BASE_URL}immense-fall.jpg`}
+        width={448}
+        height={672}
+        autoPlay={playing}
+        muted
+        playsInline
+        preload="auto"
+        controls={false}
+        onEnded={finish}
+        onError={finish}
+      />
+      {showResult ? (
+        <div className="fall-result">
+          <Result slots={slots} best={best} elapsed={elapsed} won />
+          <button type="button" className="action mt-3 w-full rounded-card bg-gold px-4 py-2 font-display text-sm tracking-wide text-bg" data-testid="again" onClick={onAgain}>
+            Rise again
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="intro-skip" onClick={finish}>
+          Skip
+        </button>
+      )}
+    </div>
+  );
+}
+
 function IntroScreen({ onDone }: { onDone: () => void }) {
   const done = useRef(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -768,8 +854,8 @@ function TitleScreen({ best, onBegin }: { best: number | null; onBegin: () => vo
         </button>
         <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted sm:mt-5 sm:text-base">
           Drag each name onto the image, in any order. The part you touch takes that metal. When the
-          timer ends, Daniel 2:34 stays for a moment. Then a stone circles the image once and strikes
-          the feet.
+          timer ends, Daniel 2:34 stays for a moment. If the march is true, the stone strikes the
+          feet and the image falls.
         </p>
         <p className="mt-4 text-sm text-muted">
           {best == null ? "No fall recorded yet." : `Best fall ${formatElapsed(best)}`}
