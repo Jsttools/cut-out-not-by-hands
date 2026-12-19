@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Mountain, RotateCcw, Timer } from "lucide-react";
+import { Timer } from "lucide-react";
 import {
   DURATION,
   PARTS,
@@ -470,33 +470,41 @@ export function ImmenseGame() {
       {phase === "title" ? (
         <TitleScreen best={best} onBegin={startRound} />
       ) : (
-        <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 py-4 md:px-8 md:py-6">
-          <header className="flex items-start justify-between gap-4">
+        <div className="play-screen">
+          <header className="play-head">
             <div className="min-w-0">
               <p className="font-display text-xs tracking-widest text-gold uppercase">
                 Daniel's image
               </p>
-              <h1 className="font-display text-xl leading-tight text-balance md:text-3xl">
+              <h1 className="truncate font-display text-lg leading-tight md:text-2xl">
                 Rise and Fall of an Immense Image
               </h1>
             </div>
-            <div
-              className={cx(
-                "flex shrink-0 items-center gap-2 rounded-full border px-3 py-2",
-                urgent ? "border-ember text-ember" : "border-line text-gold",
-              )}
-              aria-live="off"
-            >
-              <Timer className="size-4" aria-hidden="true" />
-              <span className="font-display text-lg tabular-nums">{formatClock(secondsLeft)}</span>
+            <div className="flex shrink-0 items-center gap-2">
+              <div
+                className={cx(
+                  "flex items-center gap-2 rounded-full border px-3 py-2",
+                  urgent ? "border-ember text-ember" : "border-line text-gold",
+                )}
+                aria-live="off"
+              >
+                <Timer className="size-4" aria-hidden="true" />
+                <span className="font-display text-lg tabular-nums">{formatClock(secondsLeft)}</span>
+              </div>
+              {phase === "playing" ? (
+                <button type="button" className="action rounded-card bg-gold px-3 py-2 font-display text-sm tracking-wide text-bg" data-testid="cut" onClick={beginStrike}>
+                  Cut the stone
+                </button>
+              ) : null}
+              {phase === "fallen" || phase === "standing" ? (
+                <button type="button" className="action rounded-card bg-gold px-3 py-2 font-display text-sm tracking-wide text-bg" data-testid="again" onClick={startRound}>
+                  Rise again
+                </button>
+              ) : null}
             </div>
           </header>
 
-          <div className="play-board mt-4 grid flex-1 items-start gap-3">
-            <section
-              className="relative overflow-hidden rounded-card border border-line bg-surface"
-              aria-label="The immense image"
-            >
+          <section className="play-stage" aria-label="The immense image">
               <div
                 className="pointer-events-none absolute inset-0"
                 style={{
@@ -517,7 +525,7 @@ export function ImmenseGame() {
                     : undefined
                 }
               >
-              <div className="relative z-10 flex items-end justify-center px-2 pt-4 pb-12 sm:px-3">
+              <div className="play-fit">
               <div className="statue-pad">
               <div
                 className={cx("statue-frame", breaking && "is-breaking")}
@@ -633,78 +641,56 @@ export function ImmenseGame() {
                   <figcaption>{readingCite}</figcaption>
                 </figure>
               ) : null}
-            </section>
 
-            <aside className="flex flex-col gap-3" data-tray>
-              {phase === "fallen" || phase === "standing" ? (
-                <Result
-                  slots={slots}
-                  best={best}
-                  elapsed={lastElapsed}
-                  won={verdict === true}
-                />
-              ) : null}
-
-              <ul className="grid grid-cols-1 gap-2">
-                {tray.map((id) => {
-                  const power = powerById(id);
-                  return (
-                    <li key={id}>
-                      <button
-                        type="button"
-                        data-testid={`chip-${id}`}
-                        className={cx("name-token", selected === id && "is-selected", phase !== "playing" && "is-dim")}
-                        aria-pressed={selected === id}
-                        draggable={false}
-                        onPointerDown={(event) => startDrag(event, id)}
-                        onKeyDown={(event) => {
-                          if (event.key !== "Enter" && event.key !== " ") return;
-                          event.preventDefault();
-                          if (phaseRef.current !== "playing") return;
-                          setSelected((current) => (current === id ? null : id));
-                        }}
-                      >
-                        {power.name}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-
-              {tray.length === 0 && phase === "playing" ? (
-                <p className="text-sm text-muted">Every part is filled. Cut the stone, or drag a name back here.</p>
-              ) : null}
-
-              <div className="sticky bottom-0 z-20 -mx-4 mt-auto border-t border-line bg-bg px-4 py-3 md:static md:mx-0 md:border-0 md:bg-transparent md:px-0">
-                {phase === "playing" ? (
-                  <button type="button" className="action w-full rounded-card bg-gold px-4 py-3 font-display text-sm tracking-wide text-bg" data-testid="cut" onClick={beginStrike}>
-                    <Mountain className="mr-2 inline size-4" aria-hidden="true" />
-                    Cut the stone
-                  </button>
-                ) : null}
-                {phase === "reading" ? (
-                  <p className="text-center font-display text-sm text-gold">{readingCite}</p>
-                ) : null}
-                {phase === "striking" ? (
-                  <p className="text-center font-display text-sm text-gold">
-                    {verdict && strike.impacted && strike.progress < WIN_FOCUS_END
-                      ? "The stone holds at the feet."
-                      : verdict && strike.progress >= WIN_BREAK
-                        ? "The image crashes and breaks."
-                        : strike.impacted
-                          ? "The stone does not fit."
-                          : "The stone is in the air."}
-                  </p>
-                ) : null}
-                {phase === "fallen" || phase === "standing" ? (
-                  <button type="button" className="action w-full rounded-card bg-gold px-4 py-3 font-display text-sm tracking-wide text-bg" data-testid="again" onClick={startRound}>
-                    <RotateCcw className="mr-2 inline size-4" aria-hidden="true" />
-                    Rise again
-                  </button>
+              <div className="power-overlay" data-tray>
+                <ul className="grid grid-cols-1 gap-2">
+                  {tray.map((id) => {
+                    const power = powerById(id);
+                    return (
+                      <li key={id}>
+                        <button
+                          type="button"
+                          data-testid={`chip-${id}`}
+                          className={cx("name-token", selected === id && "is-selected", phase !== "playing" && "is-dim")}
+                          aria-pressed={selected === id}
+                          draggable={false}
+                          onPointerDown={(event) => startDrag(event, id)}
+                          onKeyDown={(event) => {
+                            if (event.key !== "Enter" && event.key !== " ") return;
+                            event.preventDefault();
+                            if (phaseRef.current !== "playing") return;
+                            setSelected((current) => (current === id ? null : id));
+                          }}
+                        >
+                          {power.name}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {tray.length === 0 && phase === "playing" ? (
+                  <p className="power-hint">Every part is filled. Cut the stone, or drag a name back here.</p>
                 ) : null}
               </div>
-            </aside>
-          </div>
+
+              {phase === "striking" ? (
+                <p className="play-caption">
+                  {verdict && strike.impacted && strike.progress < WIN_FOCUS_END
+                    ? "The stone holds at the feet."
+                    : verdict && strike.progress >= WIN_BREAK
+                      ? "The image crashes and breaks."
+                      : strike.impacted
+                        ? "The stone does not fit."
+                        : "The stone is in the air."}
+                </p>
+              ) : null}
+
+              {phase === "fallen" || phase === "standing" ? (
+                <div className="play-result">
+                  <Result slots={slots} best={best} elapsed={lastElapsed} won={verdict === true} />
+                </div>
+              ) : null}
+            </section>
         </div>
       )}
 
@@ -738,8 +724,7 @@ function TitleScreen({ best, onBegin }: { best: number | null; onBegin: () => vo
           Start the march
         </button>
         <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted sm:mt-5 sm:text-base">
-          Drag each name from the side onto the image, in any order. The part you touch takes that
-          metal. When the timer ends, a true march reads Daniel 2:45. The stone flies slowly into the
+          Drag each name onto the image, in any order. The part you touch takes that metal. When the timer ends, a true march reads Daniel 2:45. The stone flies slowly into the
           feet, the view closes in, then pulls back as the image breaks and falls.
         </p>
         <p className="mt-4 text-sm text-muted">
