@@ -738,7 +738,7 @@ function TitleScreen({ best, onBegin }: { best: number | null; onBegin: () => vo
   return (
     <div className="mx-auto grid min-h-screen w-full max-w-6xl grid-cols-[minmax(0,1fr)_9rem] items-center gap-4 px-4 py-8 sm:grid-cols-[minmax(0,1fr)_15rem] md:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12 lg:py-10">
       <div className="max-w-xl">
-        <p className="font-display text-xs tracking-widest text-gold uppercase">Seven world powers</p>
+        <p className="font-display text-xs tracking-widest text-gold uppercase">Five kingdoms</p>
         <h1 className="mt-3 font-display text-3xl leading-tight text-balance sm:text-5xl lg:text-6xl">
           Rise and Fall of an Immense Image
         </h1>
@@ -799,7 +799,7 @@ function Result({
       <p className="mt-2 text-sm leading-relaxed text-muted">
         {won
           ? "The stone struck the feet and crushed the image. The dream is true, and its interpretation is trustworthy."
-          : "The image did not break. Crown to feet was not the true march."}
+          : "The image did not break. Head to feet was not the true march."}
       </p>
       {won && elapsed != null ? (
         <p className="mt-2 text-sm text-fg">

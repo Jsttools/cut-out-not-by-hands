@@ -32,16 +32,6 @@
   }
 }
 
-.metal-egypt {
-  background: linear-gradient(165deg, #f0d7a4, #c4924e 42%, #7a5528);
-  color: #2a1c0e;
-}
-
-.metal-assyria {
-  background: linear-gradient(165deg, #7a736b, #3e3832 48%, #1a1714);
-  color: #f3ead7;
-}
-
 .metal-babylon {
   background: linear-gradient(165deg, #ffe7a8, #e2b44c 40%, #9a6a1c);
   color: #2a1c0e;
@@ -124,7 +114,7 @@
 
 .statue-pad {
   flex: none;
-  padding-left: 6.2rem;
+  padding-left: 6.6rem;
 }
 
 .statue-frame {
@@ -201,24 +191,25 @@
   right: calc(100% + 0.45rem);
   top: 50%;
   display: flex;
-  width: max-content;
-  max-width: 6.4rem;
+  width: 5.8rem;
+  max-width: 5.8rem;
   transform: translateY(-50%);
   align-items: center;
   justify-content: flex-end;
   color: var(--color-fg);
-  font-size: 1.4rem;
+  font-size: 1.15rem;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.05;
   text-align: right;
-  white-space: nowrap;
+  white-space: normal;
   pointer-events: none;
 }
 
 @media (min-width: 640px) {
   .statue-tag {
+    width: 8rem;
     max-width: 8rem;
-    font-size: 1.75rem;
+    font-size: 1.45rem;
   }
 }
 

@@ -1,48 +1,36 @@
 export const DURATION = 75;
 
-export const STORAGE_KEY = "immense-image-best-v1";
+export const STORAGE_KEY = "immense-image-best-v2";
 
 export const POWERS = [
   {
-    id: "egypt",
-    name: "Egypt",
-    epithet: "Reed and river",
-    metal: "Sandstone",
-  },
-  {
-    id: "assyria",
-    name: "Assyria",
-    epithet: "Winged bull",
-    metal: "Basalt",
-  },
-  {
     id: "babylon",
     name: "Babylon",
-    epithet: "Lion of the gate",
+    epithet: "Head of gold",
     metal: "Gold",
   },
   {
     id: "medo",
     name: "Medo-Persia",
-    epithet: "Ram of two horns",
+    epithet: "Breast and arms of silver",
     metal: "Silver",
   },
   {
     id: "greece",
     name: "Greece",
-    epithet: "The he-goat",
+    epithet: "Belly and thighs of copper",
     metal: "Copper",
   },
   {
     id: "rome",
     name: "Rome",
-    epithet: "Iron eagle",
+    epithet: "Legs of iron",
     metal: "Iron",
   },
   {
     id: "anglo",
     name: "Anglo-America",
-    epithet: "Lion and eagle",
+    epithet: "Feet of iron and clay",
     metal: "Iron and clay",
   },
 ] as const;
@@ -50,18 +38,14 @@ export const POWERS = [
 export type PowerId = (typeof POWERS)[number]["id"];
 
 export const PARTS = [
-  { part: "Crown", roman: "I", top: 0, height: 0.17 },
-  { part: "Brow", roman: "II", top: 0.17, height: 0.1 },
-  { part: "Breast", roman: "III", top: 0.27, height: 0.15 },
-  { part: "Waist", roman: "IV", top: 0.42, height: 0.1 },
-  { part: "Thigh", roman: "V", top: 0.52, height: 0.18 },
-  { part: "Shin", roman: "VI", top: 0.7, height: 0.2 },
-  { part: "Feet", roman: "VII", top: 0.9, height: 0.1 },
+  { part: "Head", top: 0, height: 0.27 },
+  { part: "Breast and arms", top: 0.27, height: 0.18 },
+  { part: "Belly and thighs", top: 0.45, height: 0.25 },
+  { part: "Legs", top: 0.7, height: 0.2 },
+  { part: "Feet", top: 0.9, height: 0.1 },
 ] as const;
 
 const METAL_CLASS: Record<PowerId, string> = {
-  egypt: "metal-egypt",
-  assyria: "metal-assyria",
   babylon: "metal-babylon",
   medo: "metal-medo",
   greece: "metal-greece",
@@ -80,7 +64,7 @@ export function powerById(id: PowerId) {
 }
 
 export function emptySlots(): (PowerId | null)[] {
-  return [null, null, null, null, null, null, null];
+  return POWERS.map(() => null);
 }
 
 export function shufflePowers(rng: () => number = Math.random): PowerId[] {

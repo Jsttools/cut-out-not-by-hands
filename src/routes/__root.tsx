@@ -14,7 +14,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "Drag the seven world powers onto the immense image before the stone is cut. The image falls only in the true order.",
+          "Drag the five kingdoms onto the immense image before the stone is cut. The image breaks only in the true order.",
       },
       { name: "theme-color", content: "#100e0c" },
     ],
