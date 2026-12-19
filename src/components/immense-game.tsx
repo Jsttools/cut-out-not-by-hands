@@ -1018,12 +1018,12 @@ function Result({
 }) {
   return (
     <div className="rounded-card border border-line bg-bg p-4" data-testid="verdict">
-      <h2 className="font-display text-2xl text-gold">{won ? "Correct, at that point in time" : "Out of order"}</h2>
-      <p className="mt-2 text-sm leading-relaxed text-muted">
-        {won
-          ? "The stone struck the image on its feet of iron and of clay and crushed them."
-          : "The image did not break. Head to feet was not the true march."}
-      </p>
+      <h2 className="font-display text-2xl text-gold">{won ? "Correct" : "Out of order"}</h2>
+      {won ? null : (
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          The image did not break. Head to feet was not the true march.
+        </p>
+      )}
       {won && elapsed != null ? (
         <p className="mt-2 text-sm text-fg">
           Fell in {formatElapsed(elapsed)}
