@@ -770,7 +770,7 @@ function Result({
       <h2 className="font-display text-2xl text-gold">{won ? "The true march" : "Out of order"}</h2>
       <p className="mt-2 text-sm leading-relaxed text-muted">
         {won
-          ? "The stone struck the feet and crushed the image. The dream is true, and its interpretation is trustworthy."
+          ? "The stone struck the image on its feet of iron and of clay and crushed them."
           : "The image did not break. Head to feet was not the true march."}
       </p>
       {won && elapsed != null ? (
