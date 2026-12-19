@@ -494,6 +494,7 @@ export function ImmenseGame() {
               </h1>
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              <LanguageButton compact />
               <div
                 className={cx(
                   "flex items-center gap-2 rounded-full border px-3 py-2",
@@ -869,7 +870,7 @@ declare global {
   }
 }
 
-function LanguageButton() {
+function LanguageButton({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const pending = useRef<string | null>(null);
 
@@ -930,7 +931,10 @@ function LanguageButton() {
     <div className="language-control">
       <button
         type="button"
-        className="action rounded-card border border-line bg-surface px-5 py-4 font-display text-xl tracking-wide text-gold"
+        className={cx(
+          "action rounded-card border border-line bg-surface font-display tracking-wide text-gold",
+          compact ? "px-2 py-1 text-xs" : "px-3 py-2 text-sm",
+        )}
         aria-expanded={open}
         aria-controls="language-menu"
         onClick={() => setOpen((value) => !value)}
@@ -939,7 +943,7 @@ function LanguageButton() {
       </button>
       <div id="google_translate_element" className="google-translate-host" />
       {open ? (
-        <div id="language-menu" className="language-menu" role="menu">
+        <div id="language-menu" className={cx("language-menu", compact && "is-end")} role="menu">
           {LANGUAGES.map(([code, label]) => (
             <button key={code} type="button" role="menuitem" className="language-option" onClick={() => choose(code)}>
               {label}
