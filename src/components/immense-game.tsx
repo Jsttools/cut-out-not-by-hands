@@ -776,7 +776,7 @@ function TitleScreen({ best, onBegin }: { best: number | null; onBegin: () => vo
         aria-label="Start the march"
       >
         <img
-          src="/immense-title.gif"
+          src={`${import.meta.env.BASE_URL}immense-title.gif`}
           width={360}
           height={540}
           alt=""
