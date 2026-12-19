@@ -41,14 +41,11 @@ type Dust = {
 };
 
 const VERSE_MS = 4000;
-const WIN_VERSE_MS = 5000;
 const WIN_IMPACT = 0.46;
 const WIN_FOCUS_END = 0.68;
 const WIN_BREAK = 0.68;
 const VERSE_34 =
   "You looked on until a stone was cut out, not by hands, and it struck the image on its feet of iron and of clay and crushed them.";
-const VERSE_45 =
-  "just as you saw that out of the mountain a stone was cut not by hands, and that it crushed the iron, the copper, the clay, the silver, and the gold. The Grand God has made known to the king what will happen in the future. The dream is true, and its interpretation is trustworthy.";
 
 const IDLE_STRIKE: Strike = { progress: 0, trauma: 0, impacted: false };
 
@@ -200,9 +197,9 @@ export function ImmenseGame() {
       if (phaseRef.current !== "reading") return;
       phaseRef.current = "striking";
       setPhase("striking");
-    }, verdict ? WIN_VERSE_MS : VERSE_MS);
+    }, VERSE_MS);
     return () => window.clearTimeout(timer);
-  }, [phase, verdict]);
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== "playing") return;
@@ -258,8 +255,8 @@ export function ImmenseGame() {
       if (win) {
         local += dt;
         if (stage === "flight") {
-          progress = Math.min(WIN_IMPACT, (local / 2.6) * WIN_IMPACT);
-          if (local >= 2.6) {
+          progress = Math.min(WIN_IMPACT, (local / 3.05) * WIN_IMPACT);
+          if (local >= 3.05) {
             impacted = true;
             stage = "focus";
             local = 0;
@@ -268,16 +265,16 @@ export function ImmenseGame() {
             sfxImpact(true);
           }
         } else if (stage === "focus") {
-          progress = WIN_IMPACT + (Math.min(local, 1.2) / 1.2) * (WIN_FOCUS_END - WIN_IMPACT);
-          if (local >= 1.2) {
+          progress = WIN_IMPACT + (Math.min(local, 0.35) / 0.35) * (WIN_FOCUS_END - WIN_IMPACT);
+          if (local >= 0.35) {
             stage = "crash";
             local = 0;
             trauma = 0.7;
             setDust(makeDust());
           }
         } else {
-          progress = WIN_FOCUS_END + Math.min(1, local / 2.2) * (1 - WIN_FOCUS_END);
-          if (local >= 2.2) {
+          progress = WIN_FOCUS_END + Math.min(1, local / 0.6) * (1 - WIN_FOCUS_END);
+          if (local >= 0.6) {
             setStrike({ progress: 1, trauma: 0, impacted: true });
             finishStrike();
             return;
@@ -286,17 +283,17 @@ export function ImmenseGame() {
       } else if (freeze > 0) {
         freeze -= dt;
       } else if (!impacted) {
-        progress += dt / 3.4;
+        progress += dt / 8;
         if (progress >= 0.38) {
           impacted = true;
-          freeze = 0.14;
+          freeze = 0.12;
           trauma = 0.55;
           progress = 0.38;
           setDust(makeDust());
           sfxImpact(false);
         }
       } else {
-        progress += dt / 2.2;
+        progress += dt / 1.15;
         if (progress >= 1) {
           setStrike({ progress: 1, trauma: 0, impacted: true });
           finishStrike();
@@ -440,11 +437,10 @@ export function ImmenseGame() {
   const flightT = verdict
     ? clamp01(strike.progress / WIN_IMPACT)
     : clamp01((strike.progress - 0.02) / 0.36);
-  const eased = verdict ? flightT : 1 - Math.pow(1 - flightT, 3);
+  const eased = flightT;
   const after = strike.impacted ? clamp01((strike.progress - 0.38) / 0.62) : 0;
-  const bow = Math.sin(flightT * Math.PI) * 64;
-  const stoneX = path ? path.fromX + (path.toX - path.fromX) * eased - (verdict ? bow : 0) : 0;
-  const stoneY = path ? path.fromY + (path.toY - path.fromY) * eased - (verdict ? 0 : bow * 0.35) : 0;
+  const stoneX = path ? path.fromX + (path.toX - path.fromX) * eased : 0;
+  const stoneY = path ? path.fromY + (path.toY - path.fromY) * eased : 0;
   const stoneScale = !strike.impacted ? 0.75 + 0.55 * flightT : verdict ? 1.45 : 1.05 - after * 0.2;
   const stoneOpacity =
     phase === "striking" || (verdict === true && phase === "fallen")
@@ -456,8 +452,8 @@ export function ImmenseGame() {
             : 1
         : 0
       : 0;
-  const readingVerse = verdict ? VERSE_45 : VERSE_34;
-  const readingCite = verdict ? "Daniel 2:45" : "Daniel 2:34";
+  const readingVerse = VERSE_34;
+  const readingCite = "Daniel 2:34";
 
   return (
     <main className="min-h-screen bg-bg text-fg">
@@ -596,6 +592,13 @@ export function ImmenseGame() {
               </div>
               </div>
 
+              {path && (phase === "striking" || phase === "fallen") ? (
+                <svg className="trajectory" aria-hidden="true">
+                  <line x1={path.fromX} y1={path.fromY} x2={path.toX} y2={path.toY} />
+                  <circle cx={path.toX} cy={path.toY} r="8" />
+                </svg>
+              ) : null}
+
               {phase === "striking" || phase === "fallen" ? (
                 <div
                   className="stone"
@@ -603,7 +606,7 @@ export function ImmenseGame() {
                     left: stoneX,
                     top: stoneY,
                     opacity: stoneOpacity,
-                    transform: `translate(-50%, -50%) scale(${stoneScale}) rotate(${flightT * 220}deg)`,
+                    transform: `translate(-50%, -50%) scale(${stoneScale}) rotate(${flightT * 70}deg)`,
                   }}
                   aria-hidden="true"
                 />
@@ -720,8 +723,9 @@ function TitleScreen({ best, onBegin }: { best: number | null; onBegin: () => vo
           Start the march
         </button>
         <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted sm:mt-5 sm:text-base">
-          Drag each name onto the image, in any order. The part you touch takes that metal. When the timer ends, a true march reads Daniel 2:45. The stone flies slowly into the
-          feet, the view closes in, then pulls back as the image breaks and falls.
+          Drag each name onto the image, in any order. The part you touch takes that metal. When the
+          timer ends, Daniel 2:34 stays for a moment. Then a stone flies from the top right, straight
+          into the feet.
         </p>
         <p className="mt-4 text-sm text-muted">
           {best == null ? "No fall recorded yet." : `Best fall ${formatElapsed(best)}`}
