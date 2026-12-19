@@ -1,0 +1,717 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Mountain, RotateCcw, Timer } from "lucide-react";
+import {
+  DURATION,
+  PARTS,
+  POWERS,
+  STORAGE_KEY,
+  emptySlots,
+  formatClock,
+  formatElapsed,
+  isCorrectOrder,
+  liftFromImage,
+  metalClass,
+  placeOnImage,
+  powerById,
+  shufflePowers,
+  type PowerId,
+} from "@/game/powers";
+import { sfxCut, sfxImpact, sfxPlace, sfxTick, unlockAudio } from "@/game/audio";
+
+type Phase = "title" | "playing" | "reading" | "striking" | "fallen" | "standing";
+
+type Strike = {
+  progress: number;
+  trauma: number;
+  impacted: boolean;
+};
+
+type Path = {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+};
+
+type Dust = {
+  id: number;
+  dx: string;
+  dy: string;
+  delay: string;
+};
+
+const VERSE_MS = 4000;
+const VERSE =
+  "You looked on until a stone was cut out, not by hands, and it struck the image on its feet of iron and of clay and crushed them.";
+
+const IDLE_STRIKE: Strike = { progress: 0, trauma: 0, impacted: false };
+
+function cx(...parts: Array<string | false | null | undefined>): string {
+  return parts.filter(Boolean).join(" ");
+}
+
+function clamp01(n: number): number {
+  return Math.max(0, Math.min(1, n));
+}
+
+function makeDust(): Dust[] {
+  return Array.from({ length: 18 }, (_, id) => {
+    const angle = (Math.PI * 2 * id) / 18 + Math.random() * 0.4;
+    const dist = 36 + Math.random() * 70;
+    return {
+      id,
+      dx: `${Math.cos(angle) * dist}px`,
+      dy: `${Math.sin(angle) * dist - 20}px`,
+      delay: `${id * 12}ms`,
+    };
+  });
+}
+
+export function ImmenseGame() {
+  const [phase, setPhase] = useState<Phase>("title");
+  const [order, setOrder] = useState<PowerId[]>(() => POWERS.map((power) => power.id));
+  const [slots, setSlots] = useState<(PowerId | null)[]>(emptySlots);
+  const [selected, setSelected] = useState<PowerId | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(DURATION);
+  const [hover, setHover] = useState<number | null>(null);
+  const [ghost, setGhost] = useState<{ id: PowerId; x: number; y: number } | null>(null);
+  const [best, setBest] = useState<number | null>(null);
+  const [lastElapsed, setLastElapsed] = useState<number | null>(null);
+  const [verdict, setVerdict] = useState<boolean | null>(null);
+  const [strike, setStrike] = useState<Strike>(IDLE_STRIKE);
+  const [path, setPath] = useState<Path | null>(null);
+  const [dust, setDust] = useState<Dust[]>([]);
+
+  const phaseRef = useRef<Phase>("title");
+  const slotsRef = useRef(slots);
+  const selectedRef = useRef<PowerId | null>(null);
+  const timeRef = useRef(DURATION);
+  const lastShown = useRef(DURATION);
+  const elapsedRef = useRef(0);
+  const finishedRef = useRef(false);
+  const reduceRef = useRef(false);
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const feetRef = useRef<HTMLButtonElement>(null);
+  const dragRef = useRef<{
+    id: PowerId;
+    originX: number;
+    originY: number;
+    pointerId: number;
+    moved: boolean;
+  } | null>(null);
+
+  phaseRef.current = phase;
+  slotsRef.current = slots;
+  selectedRef.current = selected;
+
+  useEffect(() => {
+    reduceRef.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { bestSeconds?: unknown };
+      if (typeof parsed.bestSeconds === "number" && Number.isFinite(parsed.bestSeconds)) {
+        setBest(parsed.bestSeconds);
+      }
+    } catch {
+      /* ignore a blocked or corrupt save */
+    }
+  }, []);
+
+  const finishStrike = useCallback(() => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    const win = isCorrectOrder(slotsRef.current);
+    if (win) {
+      const elapsed = elapsedRef.current;
+      setLastElapsed(elapsed);
+      setBest((current) => {
+        const next = current == null || elapsed < current ? elapsed : current;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ bestSeconds: next }));
+        } catch {
+          /* ignore */
+        }
+        return next;
+      });
+    }
+    const nextPhase: Phase = "fallen";
+    phaseRef.current = nextPhase;
+    setPhase(nextPhase);
+  }, []);
+
+  const measurePath = useCallback((): Path => {
+    const scene = sceneRef.current?.getBoundingClientRect();
+    const feet = feetRef.current?.getBoundingClientRect();
+    if (!scene || !feet) {
+      return { fromX: 24, fromY: 120, toX: 180, toY: 320 };
+    }
+    return {
+      fromX: 18,
+      fromY: scene.height * 0.38,
+      toX: feet.left + feet.width / 2 - scene.left,
+      toY: feet.top + feet.height / 2 - scene.top,
+    };
+  }, []);
+
+  const beginStrike = useCallback(() => {
+    if (phaseRef.current !== "playing") return;
+    const win = isCorrectOrder(slotsRef.current);
+    elapsedRef.current = Math.max(0, DURATION - timeRef.current);
+    finishedRef.current = false;
+    setVerdict(win);
+    setPath(measurePath());
+    setDust([]);
+    setStrike(IDLE_STRIKE);
+    setGhost(null);
+    setHover(null);
+    setSelected(null);
+    phaseRef.current = "reading";
+    setPhase("reading");
+    unlockAudio();
+    sfxCut();
+  }, [measurePath]);
+
+  useEffect(() => {
+    if (phase !== "reading") return;
+    const timer = window.setTimeout(() => {
+      if (phaseRef.current !== "reading") return;
+      phaseRef.current = "striking";
+      setPhase("striking");
+    }, VERSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== "playing") return;
+    let raf = 0;
+    let last = performance.now();
+    const loop = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      if (phaseRef.current !== "playing") return;
+      timeRef.current = Math.max(0, timeRef.current - dt);
+      const shown = Math.ceil(timeRef.current);
+      if (shown !== lastShown.current) {
+        if (shown <= 10 && shown > 0 && lastShown.current > shown) sfxTick();
+        lastShown.current = shown;
+        setSecondsLeft(shown);
+      }
+      if (timeRef.current <= 0) {
+        setSecondsLeft(0);
+        beginStrike();
+        return;
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [phase, beginStrike]);
+
+  useEffect(() => {
+    if (phase !== "striking") return;
+    if (reduceRef.current) {
+      setStrike({ progress: 1, trauma: 0, impacted: true });
+      setDust(makeDust());
+      sfxImpact(isCorrectOrder(slotsRef.current));
+      const timer = window.setTimeout(() => finishStrike(), 420);
+      return () => window.clearTimeout(timer);
+    }
+
+    let raf = 0;
+    let last = performance.now();
+    let progress = 0;
+    let trauma = 0;
+    let impacted = false;
+    let freeze = 0;
+
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (freeze > 0) freeze -= dt;
+      else if (!impacted) progress += dt / 3.4;
+      else progress += dt / 3.2;
+      trauma = Math.max(0, trauma - dt * 1.35);
+      if (!impacted && progress >= 0.38) {
+        impacted = true;
+        freeze = 0.14;
+        trauma = isCorrectOrder(slotsRef.current) ? 1 : 0.55;
+        setDust(makeDust());
+        sfxImpact(isCorrectOrder(slotsRef.current));
+      }
+      const next = { progress: Math.min(progress, 1), trauma, impacted };
+      setStrike(next);
+      if (progress >= 1) {
+        finishStrike();
+        return;
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [phase, finishStrike]);
+
+  useEffect(() => {
+    return () => {
+      endDragListeners.current();
+      dragRef.current = null;
+    };
+  }, []);
+
+  const endDragListeners = useRef<() => void>(() => {});
+
+  const place = useCallback((id: PowerId, index: number) => {
+    if (phaseRef.current !== "playing") return;
+    let changed = false;
+    setSlots((prev) => {
+      const next = placeOnImage(prev, id, index);
+      changed = next.some((value, i) => value !== prev[i]);
+      return changed ? next : prev;
+    });
+    if (changed) {
+      unlockAudio();
+      sfxPlace();
+    }
+  }, []);
+
+  const lift = useCallback((id: PowerId) => {
+    if (phaseRef.current !== "playing") return;
+    setSlots((prev) => liftFromImage(prev, id));
+  }, []);
+
+  const onPointerMove = useCallback((event: PointerEvent) => {
+    const drag = dragRef.current;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag.moved && Math.hypot(event.clientX - drag.originX, event.clientY - drag.originY) > 8) {
+      drag.moved = true;
+    }
+    if (!drag.moved) return;
+    setGhost({ id: drag.id, x: event.clientX, y: event.clientY });
+    const under = document.elementFromPoint(event.clientX, event.clientY);
+    const slot = under?.closest("[data-slot]");
+    const raw = slot instanceof HTMLElement ? slot.dataset.slot : undefined;
+    setHover(raw == null ? null : Number(raw));
+  }, []);
+
+  const onPointerUp = useCallback(
+    (event: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      dragRef.current = null;
+      endDragListeners.current();
+      setGhost(null);
+      setHover(null);
+      if (phaseRef.current !== "playing") return;
+      if (!drag.moved) {
+        setSelected((current) => (current === drag.id ? null : drag.id));
+        return;
+      }
+      const under = document.elementFromPoint(event.clientX, event.clientY);
+      const slot = under?.closest("[data-slot]");
+      if (slot instanceof HTMLElement && slot.dataset.slot != null) {
+        place(drag.id, Number(slot.dataset.slot));
+        setSelected(null);
+        return;
+      }
+      if (under?.closest("[data-tray]")) {
+        lift(drag.id);
+        setSelected(null);
+      }
+    },
+    [lift, place],
+  );
+
+  const startDrag = useCallback(
+    (event: React.PointerEvent, id: PowerId) => {
+      if (phaseRef.current !== "playing") return;
+      if (event.button !== 0) return;
+      dragRef.current = {
+        id,
+        originX: event.clientX,
+        originY: event.clientY,
+        pointerId: event.pointerId,
+        moved: false,
+      };
+      window.addEventListener("pointermove", onPointerMove);
+      window.addEventListener("pointerup", onPointerUp);
+      window.addEventListener("pointercancel", onPointerUp);
+      endDragListeners.current = () => {
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerUp);
+        window.removeEventListener("pointercancel", onPointerUp);
+      };
+    },
+    [onPointerMove, onPointerUp],
+  );
+
+  function startRound() {
+    unlockAudio();
+    endDragListeners.current();
+    dragRef.current = null;
+    const nextOrder = shufflePowers();
+    timeRef.current = DURATION;
+    lastShown.current = DURATION;
+    finishedRef.current = false;
+    phaseRef.current = "playing";
+    setOrder(nextOrder);
+    setSlots(emptySlots());
+    setSelected(null);
+    setSecondsLeft(DURATION);
+    setHover(null);
+    setGhost(null);
+    setVerdict(null);
+    setStrike(IDLE_STRIKE);
+    setDust([]);
+    setPath(null);
+    setLastElapsed(null);
+    setPhase("playing");
+  }
+
+  const tray = order.filter((id) => !slots.includes(id));
+  const placed = slots.filter(Boolean).length;
+  const urgent = phase === "playing" && secondsLeft <= 10;
+  const judged = phase === "fallen" || (phase === "striking" && strike.impacted);
+  const falling = strike.impacted || phase === "fallen";
+  const shake = strike.trauma * strike.trauma;
+  const now = strike.trauma > 0.02 ? performance.now() : 0;
+
+  const flight = clamp01((strike.progress - 0.02) / 0.36);
+  const eased = 1 - Math.pow(1 - flight, 3);
+  const after = strike.impacted ? clamp01((strike.progress - 0.38) / 0.62) : 0;
+  const stoneX = path ? path.fromX + (path.toX - path.fromX) * eased : 0;
+  const arc = Math.sin(flight * Math.PI) * 72;
+  const stoneY = path ? path.fromY + (path.toY - path.fromY) * eased - arc : 0;
+  const stoneScale = !strike.impacted ? 0.7 + 0.45 * flight : 1.2 - after * 0.15;
+  const stoneOpacity = phase === "striking" ? (strike.progress > 0.01 ? 1 - after * 0.85 : 0) : 0;
+
+  return (
+    <main className="min-h-screen bg-bg text-fg">
+      {phase === "title" ? (
+        <TitleScreen best={best} onBegin={startRound} />
+      ) : (
+        <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 py-4 md:px-8 md:py-6">
+          <header className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p className="font-display text-xs tracking-widest text-gold uppercase">
+                Daniel's image
+              </p>
+              <h1 className="font-display text-xl leading-tight text-balance md:text-3xl">
+                Rise and Fall of an Immense Image
+              </h1>
+            </div>
+            <div
+              className={cx(
+                "flex shrink-0 items-center gap-2 rounded-full border px-3 py-2",
+                urgent ? "border-ember text-ember" : "border-line text-gold",
+              )}
+              aria-live="off"
+            >
+              <Timer className="size-4" aria-hidden="true" />
+              <span className="font-display text-lg tabular-nums">{formatClock(secondsLeft)}</span>
+            </div>
+          </header>
+
+          <p className="mt-3 text-sm leading-relaxed text-muted">
+            Drag a name from the side onto any part. That part takes the metal at once. When time ends,
+            Daniel 2:34 is read, then a stone flies in from the left, strikes the feet, and the image
+            falls to the ground. {placed} of 7 set.
+          </p>
+
+          <div className="play-board mt-4 grid flex-1 items-start gap-3">
+            <section
+              ref={sceneRef}
+              className="relative overflow-hidden rounded-card border border-line bg-surface px-2 pt-4 pb-0 sm:px-3"
+              aria-label="The immense image"
+            >
+              <div
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    "radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--color-gold) 10%, transparent), transparent 62%)",
+                }}
+                aria-hidden="true"
+              />
+              <div className="relative z-10 flex items-end justify-center pb-12">
+              <div className="statue-pad">
+              <div
+                className={cx("statue-frame", falling && "is-falling")}
+                style={
+                  !falling && shake > 0.001
+                    ? {
+                        transform: `translate(${Math.sin(now * 0.05) * 12 * shake}px, ${Math.cos(now * 0.07) * 8 * shake}px) rotate(${Math.sin(now * 0.04) * 1.2 * shake}deg)`,
+                      }
+                    : undefined
+                }
+              >
+                {PARTS.map((part, index) => {
+                  const id = slots[index];
+                  const truth = POWERS[index]!;
+                  const correct = id === truth.id;
+                  const isFeet = index === PARTS.length - 1;
+                  return (
+                    <button
+                      key={part.part}
+                      ref={isFeet ? feetRef : undefined}
+                      type="button"
+                      data-slot={index}
+                      data-testid={`slot-${index}`}
+                      className={cx(
+                        "statue-hit",
+                        hover === index && "is-hover",
+                        id != null && "is-set",
+                        selected != null && selected === id && "is-hover",
+                        judged && correct && "is-right",
+                        judged && id != null && !correct && "is-wrong",
+                      )}
+                      style={{
+                        top: `${part.top * 100}%`,
+                        height: `${part.height * 100}%`,
+                        ["--i" as string]: index,
+                        ["--tilt" as string]: index % 2 === 0 ? "-6deg" : "7deg",
+                      }}
+                      onPointerDown={(event) => {
+                        if (id) startDrag(event, id);
+                      }}
+                      onPointerUp={() => {
+                        if (dragRef.current) return;
+                        if (phaseRef.current !== "playing") return;
+                        const choice = selectedRef.current;
+                        if (!choice) return;
+                        place(choice, index);
+                        setSelected(null);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Enter" && event.key !== " ") return;
+                        event.preventDefault();
+                        if (phaseRef.current !== "playing") return;
+                        const choice = selectedRef.current;
+                        if (choice) {
+                          place(choice, index);
+                          setSelected(null);
+                          return;
+                        }
+                        if (id) setSelected(id);
+                      }}
+                    >
+                      <span
+                        className={cx("statue-metal", id ? metalClass(id) : "metal-stone")}
+                        style={{
+                          ["--mask-h" as string]: `${100 / part.height}%`,
+                          ["--mask-y" as string]: `${(part.top / (1 - part.height)) * 100}%`,
+                        }}
+                      />
+                      <span className="statue-tag">
+                        <span className="font-display tracking-widest">{part.roman}</span>
+                        <span>{part.part}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              </div>
+              </div>
+
+              {phase === "striking" || phase === "fallen" ? (
+                <div
+                  className="stone"
+                  style={{
+                    left: stoneX,
+                    top: stoneY,
+                    opacity: stoneOpacity,
+                    transform: `translate(-50%, -50%) scale(${stoneScale}) rotate(${flight * 280}deg)`,
+                  }}
+                  aria-hidden="true"
+                />
+              ) : null}
+
+              {dust.map((speck) => (
+                <span
+                  key={speck.id}
+                  className="dust"
+                  style={{
+                    left: path?.toX ?? 0,
+                    top: path?.toY ?? 0,
+                    ["--dx" as string]: speck.dx,
+                    ["--dy" as string]: speck.dy,
+                    ["--delay" as string]: speck.delay,
+                  }}
+                  aria-hidden="true"
+                />
+              ))}
+
+              <div className="ground" aria-hidden="true" />
+
+              {phase === "reading" ? (
+                <figure className="verse-card" data-testid="verse">
+                  <blockquote>
+                    <p>{VERSE}</p>
+                  </blockquote>
+                  <figcaption>Daniel 2:34</figcaption>
+                </figure>
+              ) : null}
+            </section>
+
+            <aside className="flex flex-col gap-3" data-tray>
+              {phase === "fallen" ? (
+                <Result
+                  slots={slots}
+                  best={best}
+                  elapsed={lastElapsed}
+                  won={verdict === true}
+                />
+              ) : null}
+
+              <ul className="grid grid-cols-1 gap-2">
+                {tray.map((id) => {
+                  const power = powerById(id);
+                  return (
+                    <li key={id}>
+                      <button
+                        type="button"
+                        data-testid={`chip-${id}`}
+                        className={cx("name-token", selected === id && "is-selected", phase !== "playing" && "is-dim")}
+                        aria-pressed={selected === id}
+                        draggable={false}
+                        onPointerDown={(event) => startDrag(event, id)}
+                        onKeyDown={(event) => {
+                          if (event.key !== "Enter" && event.key !== " ") return;
+                          event.preventDefault();
+                          if (phaseRef.current !== "playing") return;
+                          setSelected((current) => (current === id ? null : id));
+                        }}
+                      >
+                        {power.name}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {tray.length === 0 && phase === "playing" ? (
+                <p className="text-sm text-muted">Every part is filled. Cut the stone, or drag a name back here.</p>
+              ) : null}
+
+              <div className="sticky bottom-0 z-20 -mx-4 mt-auto border-t border-line bg-bg px-4 py-3 md:static md:mx-0 md:border-0 md:bg-transparent md:px-0">
+                {phase === "playing" ? (
+                  <button type="button" className="action w-full rounded-card bg-gold px-4 py-3 font-display text-sm tracking-wide text-bg" data-testid="cut" onClick={beginStrike}>
+                    <Mountain className="mr-2 inline size-4" aria-hidden="true" />
+                    Cut the stone
+                  </button>
+                ) : null}
+                {phase === "reading" ? (
+                  <p className="text-center font-display text-sm text-gold">Daniel 2:34</p>
+                ) : null}
+                {phase === "striking" ? (
+                  <p className="text-center font-display text-sm text-gold">
+                    {strike.impacted ? "The image falls to the ground." : "The stone is in the air."}
+                  </p>
+                ) : null}
+                {phase === "fallen" ? (
+                  <button type="button" className="action w-full rounded-card bg-gold px-4 py-3 font-display text-sm tracking-wide text-bg" data-testid="again" onClick={startRound}>
+                    <RotateCcw className="mr-2 inline size-4" aria-hidden="true" />
+                    Rise again
+                  </button>
+                ) : null}
+              </div>
+            </aside>
+          </div>
+        </div>
+      )}
+
+      {ghost ? (
+        <div
+          className="name-ghost"
+          style={{ left: ghost.x, top: ghost.y }}
+          aria-hidden="true"
+        >
+          {powerById(ghost.id).name}
+        </div>
+      ) : null}
+    </main>
+  );
+}
+
+function TitleScreen({ best, onBegin }: { best: number | null; onBegin: () => void }) {
+  return (
+    <div className="mx-auto grid min-h-screen w-full max-w-6xl grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-4 px-4 py-8 sm:grid-cols-[minmax(0,1fr)_12rem] md:px-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-12 lg:py-10">
+      <div className="max-w-xl">
+        <p className="font-display text-xs tracking-widest text-gold uppercase">Seven world powers</p>
+        <h1 className="mt-3 font-display text-3xl leading-tight text-balance sm:text-5xl lg:text-6xl">
+          Rise and Fall of an Immense Image
+        </h1>
+        <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted sm:mt-5 sm:text-base">
+          Drag each name from the side onto the image, in any order. The part you touch takes that
+          metal. When the timer ends, Daniel 2:34 is read. Then a stone flies in from the left, strikes
+          the feet, and the image falls to the ground.
+        </p>
+        <button
+          type="button"
+          className="action mt-6 rounded-card bg-gold px-6 py-3 font-display text-base tracking-wide text-bg sm:mt-8"
+          data-testid="begin"
+          onClick={onBegin}
+        >
+          Begin the march
+        </button>
+        <p className="mt-4 text-sm text-muted">
+          {best == null ? "No fall recorded yet." : `Best fall ${formatElapsed(best)}`}
+        </p>
+      </div>
+      <figure className="title-plate w-full rounded-card border border-line bg-surface px-2 pt-3 pb-2 sm:px-3 sm:pt-4 sm:pb-3">
+        <img
+          src="/immense-title.webp"
+          width={480}
+          height={720}
+          alt="The immense image: gold crown and head, silver arms, copper skirt, iron legs and feet"
+          className="title-statue mx-auto block h-auto w-full object-contain object-top"
+          decoding="async"
+          fetchPriority="high"
+        />
+        <figcaption className="mt-3 hidden text-center font-display text-xs tracking-widest text-gold uppercase sm:block">
+          Gold, silver, copper, iron and clay
+        </figcaption>
+      </figure>
+    </div>
+  );
+}
+
+function Result({
+  slots,
+  best,
+  elapsed,
+  won,
+}: {
+  slots: readonly (PowerId | null)[];
+  best: number | null;
+  elapsed: number | null;
+  won: boolean;
+}) {
+  return (
+    <div className="rounded-card border border-line bg-bg p-4" data-testid="verdict">
+      <h2 className="font-display text-2xl text-gold">{won ? "The true march" : "Out of order"}</h2>
+      <p className="mt-2 text-sm leading-relaxed text-muted">
+        {won
+          ? "The stone struck the feet and the image fell to the ground. Crown to feet was the true march."
+          : "The image fell, but crown to feet was not the true march."}
+      </p>
+      {won && elapsed != null ? (
+        <p className="mt-2 text-sm text-fg">
+          Fell in {formatElapsed(elapsed)}
+          {best != null ? ` · Best ${formatElapsed(best)}` : ""}
+        </p>
+      ) : null}
+      <ol className="mt-3 flex flex-col gap-1 text-sm">
+        {PARTS.map((part, index) => {
+          const yours = slots[index];
+          const truth = POWERS[index]!;
+          const correct = yours === truth.id;
+          return (
+            <li key={part.part} className={correct ? "text-gold" : "text-ember"}>
+              {part.roman} {part.part}: {yours ? powerById(yours).name : "Empty"}
+              {correct ? "" : ` · true ${truth.name}`}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
