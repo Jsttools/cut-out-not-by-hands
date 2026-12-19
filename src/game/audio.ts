@@ -2,20 +2,26 @@ let ctx: AudioContext | null = null;
 
 function context(): AudioContext | null {
   if (typeof window === "undefined") return null;
-  if (!ctx) {
+  if (ctx) return ctx;
+  try {
     const Ctor =
       window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext;
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return null;
     ctx = new Ctor();
+    return ctx;
+  } catch {
+    return null;
   }
-  return ctx;
 }
 
 export function unlockAudio(): void {
-  const audio = context();
-  if (audio && audio.state === "suspended") void audio.resume();
+  try {
+    const audio = context();
+    if (audio && audio.state === "suspended") void audio.resume().catch(() => {});
+  } catch {
+    /* Sound is optional. A blocked audio device must not stop the march. */
+  }
 }
 
 function tone(
@@ -28,20 +34,24 @@ function tone(
 ) {
   const audio = context();
   if (!audio) return;
-  const start = audio.currentTime + at;
-  const osc = audio.createOscillator();
-  const amp = audio.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, start);
-  if (slideTo) {
-    osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), start + dur);
+  try {
+    const start = audio.currentTime + at;
+    const osc = audio.createOscillator();
+    const amp = audio.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    if (slideTo) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), start + dur);
+    }
+    amp.gain.setValueAtTime(gain, start);
+    amp.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(amp);
+    amp.connect(audio.destination);
+    osc.start(start);
+    osc.stop(start + dur + 0.02);
+  } catch {
+    /* Ignore a device that refuses to play. */
   }
-  amp.gain.setValueAtTime(gain, start);
-  amp.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-  osc.connect(amp);
-  amp.connect(audio.destination);
-  osc.start(start);
-  osc.stop(start + dur + 0.02);
 }
 
 export function sfxPlace(): void {

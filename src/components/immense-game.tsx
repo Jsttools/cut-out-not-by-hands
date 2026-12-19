@@ -345,7 +345,6 @@ export function ImmenseGame() {
   );
 
   function startRound() {
-    unlockAudio();
     endDragListeners.current();
     dragRef.current = null;
     const nextOrder = shufflePowers();
@@ -365,6 +364,7 @@ export function ImmenseGame() {
     setPath(null);
     setLastElapsed(null);
     setPhase("playing");
+    unlockAudio();
   }
 
   const tray = order.filter((id) => !slots.includes(id));
@@ -639,37 +639,42 @@ function TitleScreen({ best, onBegin }: { best: number | null; onBegin: () => vo
         <h1 className="mt-3 font-display text-3xl leading-tight text-balance sm:text-5xl lg:text-6xl">
           Rise and Fall of an Immense Image
         </h1>
+        <button
+          type="button"
+          className="action mt-5 w-full rounded-card bg-gold px-6 py-3 font-display text-base tracking-wide text-bg sm:mt-6 sm:w-auto"
+          data-testid="begin"
+          onClick={onBegin}
+        >
+          Start the march
+        </button>
         <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted sm:mt-5 sm:text-base">
           Drag each name from the side onto the image, in any order. The part you touch takes that
           metal. When the timer ends, Daniel 2:34 is read. Then a stone flies in from the left, strikes
           the feet, and the image falls to the ground.
         </p>
-        <button
-          type="button"
-          className="action mt-6 rounded-card bg-gold px-6 py-3 font-display text-base tracking-wide text-bg sm:mt-8"
-          data-testid="begin"
-          onClick={onBegin}
-        >
-          Begin the march
-        </button>
         <p className="mt-4 text-sm text-muted">
           {best == null ? "No fall recorded yet." : `Best fall ${formatElapsed(best)}`}
         </p>
       </div>
-      <figure className="title-plate w-full rounded-card border border-line bg-surface px-2 pt-3 pb-2 sm:px-3 sm:pt-4 sm:pb-3">
+      <button
+        type="button"
+        className="title-plate w-full rounded-card border border-line bg-surface px-2 pt-3 pb-2 text-left sm:px-3 sm:pt-4 sm:pb-3"
+        onClick={onBegin}
+        aria-label="Start the march"
+      >
         <img
           src="/immense-title.webp"
           width={480}
           height={720}
-          alt="The immense image: gold crown and head, silver arms, copper skirt, iron legs and feet"
+          alt=""
           className="title-statue mx-auto block h-auto w-full object-contain object-top"
           decoding="async"
           fetchPriority="high"
         />
-        <figcaption className="mt-3 hidden text-center font-display text-xs tracking-widest text-gold uppercase sm:block">
+        <span className="mt-3 hidden text-center font-display text-xs tracking-widest text-gold uppercase sm:block">
           Gold, silver, copper, iron and clay
-        </figcaption>
-      </figure>
+        </span>
+      </button>
     </div>
   );
 }
