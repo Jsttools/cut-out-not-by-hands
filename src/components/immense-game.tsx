@@ -712,9 +712,18 @@ function IntroScreen({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      video.pause();
-    }
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.setAttribute("playsinline", "");
+    video.setAttribute("webkit-playsinline", "true");
+    const start = () => {
+      const pending = video.play();
+      if (pending) pending.catch(() => {});
+    };
+    if (video.readyState >= 2) start();
+    else video.addEventListener("loadeddata", start, { once: true });
+    return () => video.removeEventListener("loadeddata", start);
   }, []);
 
   return (
@@ -730,6 +739,7 @@ function IntroScreen({ onDone }: { onDone: () => void }) {
         muted
         playsInline
         preload="auto"
+        controls={false}
         onEnded={finish}
         onError={finish}
       />
