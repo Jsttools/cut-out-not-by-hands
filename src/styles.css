@@ -130,8 +130,8 @@
 .statue-frame {
   position: relative;
   flex: none;
-  height: min(34vh, 16.5rem);
-  width: calc(min(34vh, 16.5rem) * 375 / 1202);
+  height: min(40.8vh, 19.8rem);
+  width: calc(min(40.8vh, 19.8rem) * 375 / 1202);
 }
 
 @media (min-width: 640px) {
@@ -140,8 +140,8 @@
   }
 
   .statue-frame {
-    height: min(62vh, 36rem);
-    width: calc(min(62vh, 36rem) * 375 / 1202);
+    height: min(74.4vh, 43.2rem);
+    width: calc(min(74.4vh, 43.2rem) * 375 / 1202);
   }
 
   .statue-tag {
