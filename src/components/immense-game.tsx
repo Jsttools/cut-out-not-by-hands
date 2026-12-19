@@ -599,10 +599,7 @@ export function ImmenseGame() {
                           ["--mask-y" as string]: `${(part.top / (1 - part.height)) * 100}%`,
                         }}
                       />
-                      <span className="statue-tag">
-                        <span className="font-display tracking-widest">{part.roman}</span>
-                        <span>{part.part}</span>
-                      </span>
+                      <span className="statue-tag">{part.part}</span>
                     </button>
                   );
                 })}
@@ -817,7 +814,7 @@ function Result({
           const correct = yours === truth.id;
           return (
             <li key={part.part} className={correct ? "text-gold" : "text-ember"}>
-              {part.roman} {part.part}: {yours ? powerById(yours).name : "Empty"}
+              {part.part}: {yours ? powerById(yours).name : "Empty"}
               {correct ? "" : ` · true ${truth.name}`}
             </li>
           );
