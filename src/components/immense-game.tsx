@@ -41,8 +41,14 @@ type Dust = {
 };
 
 const VERSE_MS = 4000;
-const VERSE =
+const WIN_VERSE_MS = 5000;
+const WIN_IMPACT = 0.3;
+const WIN_FOCUS_END = 0.55;
+const WIN_BREAK = 0.72;
+const VERSE_34 =
   "You looked on until a stone was cut out, not by hands, and it struck the image on its feet of iron and of clay and crushed them.";
+const VERSE_45 =
+  "just as you saw that out of the mountain a stone was cut not by hands, and that it crushed the iron, the copper, the clay, the silver, and the gold. The Grand God has made known to the king what will happen in the future. The dream is true, and its interpretation is trustworthy.";
 
 const IDLE_STRIKE: Strike = { progress: 0, trauma: 0, impacted: false };
 
@@ -52,6 +58,34 @@ function cx(...parts: Array<string | false | null | undefined>): string {
 
 function clamp01(n: number): number {
   return Math.max(0, Math.min(1, n));
+}
+
+function easeInOut(t: number): number {
+  const x = clamp01(t);
+  return x < 0.5 ? 2 * x * x : 1 - ((-2 * x + 2) ** 2) / 2;
+}
+
+function cameraMove(progress: number, impacted: boolean): { zoom: number; x: number; y: number } {
+  if (!impacted) {
+    const t = clamp01(progress / WIN_IMPACT);
+    const push = clamp01((t - 0.28) / 0.72);
+    return { zoom: 1 + 1.32 * easeInOut(push), x: 0, y: 0 };
+  }
+  const focusT = clamp01((progress - WIN_IMPACT) / (WIN_FOCUS_END - WIN_IMPACT));
+  if (progress < WIN_FOCUS_END) {
+    const punch = Math.sin(Math.min(1, focusT / 0.16) * Math.PI) * 0.18;
+    return {
+      zoom: 2.32 + punch + focusT * 0.05,
+      x: Math.sin(focusT * Math.PI * 2) * 4,
+      y: 0,
+    };
+  }
+  if (progress < WIN_BREAK) {
+    const t = easeInOut((progress - WIN_FOCUS_END) / (WIN_BREAK - WIN_FOCUS_END));
+    return { zoom: 2.37 + (0.84 - 2.37) * t, x: 0, y: t * 8 };
+  }
+  const t = easeInOut((progress - WIN_BREAK) / (1 - WIN_BREAK));
+  return { zoom: 0.84, x: 0, y: 8 + t * 18 };
 }
 
 function makeDust(): Dust[] {
@@ -135,7 +169,7 @@ export function ImmenseGame() {
         return next;
       });
     }
-    const nextPhase: Phase = "fallen";
+    const nextPhase: Phase = win ? "fallen" : "standing";
     phaseRef.current = nextPhase;
     setPhase(nextPhase);
   }, []);
@@ -178,9 +212,9 @@ export function ImmenseGame() {
       if (phaseRef.current !== "reading") return;
       phaseRef.current = "striking";
       setPhase("striking");
-    }, VERSE_MS);
+    }, verdict ? WIN_VERSE_MS : VERSE_MS);
     return () => window.clearTimeout(timer);
-  }, [phase]);
+  }, [phase, verdict]);
 
   useEffect(() => {
     if (phase !== "playing") return;
@@ -224,27 +258,72 @@ export function ImmenseGame() {
     let trauma = 0;
     let impacted = false;
     let freeze = 0;
+    const win = isCorrectOrder(slotsRef.current);
+    let stage: "flight" | "focus" | "crash" = "flight";
+    let local = 0;
 
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      if (freeze > 0) freeze -= dt;
-      else if (!impacted) progress += dt / 3.4;
-      else progress += dt / 3.2;
       trauma = Math.max(0, trauma - dt * 1.35);
-      if (!impacted && progress >= 0.38) {
-        impacted = true;
-        freeze = 0.14;
-        trauma = isCorrectOrder(slotsRef.current) ? 1 : 0.55;
-        setDust(makeDust());
-        sfxImpact(isCorrectOrder(slotsRef.current));
+
+      if (win) {
+        local += dt;
+        if (stage === "flight") {
+          progress = Math.min(WIN_IMPACT, (local / 1.4) * WIN_IMPACT);
+          if (local >= 1.4) {
+            impacted = true;
+            stage = "focus";
+            local = 0;
+            trauma = 1;
+            setDust(makeDust());
+            sfxImpact(true);
+          }
+        } else if (stage === "focus") {
+          progress = WIN_IMPACT + (Math.min(local, 2) / 2) * (WIN_FOCUS_END - WIN_IMPACT);
+          if (local >= 2) {
+            stage = "crash";
+            local = 0;
+            trauma = 0.85;
+            setDust(makeDust());
+          }
+        } else {
+          const zoomOut = 1.2;
+          const breaking = 2.05;
+          if (local < zoomOut) {
+            progress = WIN_FOCUS_END + (local / zoomOut) * (WIN_BREAK - WIN_FOCUS_END);
+          } else {
+            const t = Math.min(1, (local - zoomOut) / breaking);
+            progress = WIN_BREAK + t * (1 - WIN_BREAK);
+            if (local >= zoomOut + breaking) {
+              setStrike({ progress: 1, trauma: 0, impacted: true });
+              finishStrike();
+              return;
+            }
+          }
+        }
+      } else if (freeze > 0) {
+        freeze -= dt;
+      } else if (!impacted) {
+        progress += dt / 3.4;
+        if (progress >= 0.38) {
+          impacted = true;
+          freeze = 0.14;
+          trauma = 0.55;
+          progress = 0.38;
+          setDust(makeDust());
+          sfxImpact(false);
+        }
+      } else {
+        progress += dt / 2.2;
+        if (progress >= 1) {
+          setStrike({ progress: 1, trauma: 0, impacted: true });
+          finishStrike();
+          return;
+        }
       }
-      const next = { progress: Math.min(progress, 1), trauma, impacted };
-      setStrike(next);
-      if (progress >= 1) {
-        finishStrike();
-        return;
-      }
+
+      setStrike({ progress: Math.min(progress, 1), trauma, impacted });
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -370,19 +449,35 @@ export function ImmenseGame() {
   const tray = order.filter((id) => !slots.includes(id));
   const placed = slots.filter(Boolean).length;
   const urgent = phase === "playing" && secondsLeft <= 10;
-  const judged = phase === "fallen" || (phase === "striking" && strike.impacted);
-  const falling = strike.impacted || phase === "fallen";
+  const judged = phase === "fallen" || phase === "standing" || (phase === "striking" && strike.impacted);
+  const breaking =
+    verdict === true && strike.impacted && (strike.progress >= WIN_BREAK || phase === "fallen");
+  const zooming = verdict === true && (phase === "striking" || phase === "fallen");
+  const camera = zooming ? cameraMove(strike.progress, strike.impacted) : { zoom: 1, x: 0, y: 0 };
   const shake = strike.trauma * strike.trauma;
   const now = strike.trauma > 0.02 ? performance.now() : 0;
 
-  const flight = clamp01((strike.progress - 0.02) / 0.36);
-  const eased = 1 - Math.pow(1 - flight, 3);
+  const flightT = verdict
+    ? clamp01(strike.progress / WIN_IMPACT)
+    : clamp01((strike.progress - 0.02) / 0.36);
+  const eased = verdict ? easeInOut(flightT) : 1 - Math.pow(1 - flightT, 3);
   const after = strike.impacted ? clamp01((strike.progress - 0.38) / 0.62) : 0;
   const stoneX = path ? path.fromX + (path.toX - path.fromX) * eased : 0;
-  const arc = Math.sin(flight * Math.PI) * 72;
+  const arc = Math.sin(flightT * Math.PI) * (verdict ? 52 : 72);
   const stoneY = path ? path.fromY + (path.toY - path.fromY) * eased - arc : 0;
-  const stoneScale = !strike.impacted ? 0.7 + 0.45 * flight : 1.2 - after * 0.15;
-  const stoneOpacity = phase === "striking" ? (strike.progress > 0.01 ? 1 - after * 0.85 : 0) : 0;
+  const stoneScale = !strike.impacted ? 0.65 + 0.4 * flightT : verdict ? 1.2 : 1.05 - after * 0.2;
+  const stoneOpacity =
+    phase === "striking" || (verdict === true && phase === "fallen")
+      ? strike.progress > 0.01
+        ? verdict
+          ? 1
+          : strike.impacted
+            ? 1 - after
+            : 1
+        : 0
+      : 0;
+  const readingVerse = verdict ? VERSE_45 : VERSE_34;
+  const readingCite = verdict ? "Daniel 2:45" : "Daniel 2:34";
 
   return (
     <main className="min-h-screen bg-bg text-fg">
@@ -412,15 +507,14 @@ export function ImmenseGame() {
           </header>
 
           <p className="mt-3 text-sm leading-relaxed text-muted">
-            Drag a name from the side onto any part. That part takes the metal at once. When time ends,
-            Daniel 2:34 is read, then a stone flies in from the left, strikes the feet, and the image
-            falls to the ground. {placed} of 7 set.
+            Drag a name from the side onto any part. That part takes the metal at once. If the march is
+            true, Daniel 2:45 is read: the stone strikes the feet, holds, then the view pulls back as
+            the image crashes and breaks. {placed} of 7 set.
           </p>
 
           <div className="play-board mt-4 grid flex-1 items-start gap-3">
             <section
-              ref={sceneRef}
-              className="relative overflow-hidden rounded-card border border-line bg-surface px-2 pt-4 pb-0 sm:px-3"
+              className="relative overflow-hidden rounded-card border border-line bg-surface"
               aria-label="The immense image"
             >
               <div
@@ -431,12 +525,24 @@ export function ImmenseGame() {
                 }}
                 aria-hidden="true"
               />
-              <div className="relative z-10 flex items-end justify-center pb-12">
+              <div
+                ref={sceneRef}
+                className="strike-view"
+                style={
+                  zooming
+                    ? {
+                        transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})`,
+                        transformOrigin: path ? `${path.toX}px ${path.toY}px` : "50% 82%",
+                      }
+                    : undefined
+                }
+              >
+              <div className="relative z-10 flex items-end justify-center px-2 pt-4 pb-12 sm:px-3">
               <div className="statue-pad">
               <div
-                className={cx("statue-frame", falling && "is-falling")}
+                className={cx("statue-frame", breaking && "is-breaking")}
                 style={
-                  !falling && shake > 0.001
+                  !breaking && shake > 0.001
                     ? {
                         transform: `translate(${Math.sin(now * 0.05) * 12 * shake}px, ${Math.cos(now * 0.07) * 8 * shake}px) rotate(${Math.sin(now * 0.04) * 1.2 * shake}deg)`,
                       }
@@ -518,7 +624,7 @@ export function ImmenseGame() {
                     left: stoneX,
                     top: stoneY,
                     opacity: stoneOpacity,
-                    transform: `translate(-50%, -50%) scale(${stoneScale}) rotate(${flight * 280}deg)`,
+                    transform: `translate(-50%, -50%) scale(${stoneScale}) rotate(${flightT * 220}deg)`,
                   }}
                   aria-hidden="true"
                 />
@@ -540,19 +646,20 @@ export function ImmenseGame() {
               ))}
 
               <div className="ground" aria-hidden="true" />
+              </div>
 
               {phase === "reading" ? (
                 <figure className="verse-card" data-testid="verse">
                   <blockquote>
-                    <p>{VERSE}</p>
+                    <p>{readingVerse}</p>
                   </blockquote>
-                  <figcaption>Daniel 2:34</figcaption>
+                  <figcaption>{readingCite}</figcaption>
                 </figure>
               ) : null}
             </section>
 
             <aside className="flex flex-col gap-3" data-tray>
-              {phase === "fallen" ? (
+              {phase === "fallen" || phase === "standing" ? (
                 <Result
                   slots={slots}
                   best={best}
@@ -599,14 +706,20 @@ export function ImmenseGame() {
                   </button>
                 ) : null}
                 {phase === "reading" ? (
-                  <p className="text-center font-display text-sm text-gold">Daniel 2:34</p>
+                  <p className="text-center font-display text-sm text-gold">{readingCite}</p>
                 ) : null}
                 {phase === "striking" ? (
                   <p className="text-center font-display text-sm text-gold">
-                    {strike.impacted ? "The image falls to the ground." : "The stone is in the air."}
+                    {verdict && strike.impacted && strike.progress < WIN_FOCUS_END
+                      ? "The stone holds at the feet."
+                      : verdict && strike.progress >= WIN_BREAK
+                        ? "The image crashes and breaks."
+                        : strike.impacted
+                          ? "The stone does not fit."
+                          : "The stone is in the air."}
                   </p>
                 ) : null}
-                {phase === "fallen" ? (
+                {phase === "fallen" || phase === "standing" ? (
                   <button type="button" className="action w-full rounded-card bg-gold px-4 py-3 font-display text-sm tracking-wide text-bg" data-testid="again" onClick={startRound}>
                     <RotateCcw className="mr-2 inline size-4" aria-hidden="true" />
                     Rise again
@@ -633,7 +746,7 @@ export function ImmenseGame() {
 
 function TitleScreen({ best, onBegin }: { best: number | null; onBegin: () => void }) {
   return (
-    <div className="mx-auto grid min-h-screen w-full max-w-6xl grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-4 px-4 py-8 sm:grid-cols-[minmax(0,1fr)_12rem] md:px-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-12 lg:py-10">
+    <div className="mx-auto grid min-h-screen w-full max-w-6xl grid-cols-[minmax(0,1fr)_9rem] items-center gap-4 px-4 py-8 sm:grid-cols-[minmax(0,1fr)_15rem] md:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12 lg:py-10">
       <div className="max-w-xl">
         <p className="font-display text-xs tracking-widest text-gold uppercase">Seven world powers</p>
         <h1 className="mt-3 font-display text-3xl leading-tight text-balance sm:text-5xl lg:text-6xl">
@@ -649,8 +762,8 @@ function TitleScreen({ best, onBegin }: { best: number | null; onBegin: () => vo
         </button>
         <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted sm:mt-5 sm:text-base">
           Drag each name from the side onto the image, in any order. The part you touch takes that
-          metal. When the timer ends, Daniel 2:34 is read. Then a stone flies in from the left, strikes
-          the feet, and the image falls to the ground.
+          metal. When the timer ends, a true march reads Daniel 2:45. The stone strikes the feet,
+          holds there, then the view pulls back as the image crashes and breaks.
         </p>
         <p className="mt-4 text-sm text-muted">
           {best == null ? "No fall recorded yet." : `Best fall ${formatElapsed(best)}`}
@@ -663,9 +776,9 @@ function TitleScreen({ best, onBegin }: { best: number | null; onBegin: () => vo
         aria-label="Start the march"
       >
         <img
-          src="/immense-title.webp"
-          width={480}
-          height={720}
+          src="/immense-title.gif"
+          width={360}
+          height={540}
           alt=""
           className="title-statue mx-auto block h-auto w-full object-contain object-top"
           decoding="async"
@@ -695,8 +808,8 @@ function Result({
       <h2 className="font-display text-2xl text-gold">{won ? "The true march" : "Out of order"}</h2>
       <p className="mt-2 text-sm leading-relaxed text-muted">
         {won
-          ? "The stone struck the feet and the image fell to the ground. Crown to feet was the true march."
-          : "The image fell, but crown to feet was not the true march."}
+          ? "The stone struck the feet and crushed the image. The dream is true, and its interpretation is trustworthy."
+          : "The image did not break. Crown to feet was not the true march."}
       </p>
       {won && elapsed != null ? (
         <p className="mt-2 text-sm text-fg">

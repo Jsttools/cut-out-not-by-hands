@@ -23,8 +23,8 @@ export const Route = createRootRoute({
       {
         rel: "preload",
         as: "image",
-        href: "/immense-title.webp",
-        type: "image/webp",
+        href: "/immense-title.gif",
+        type: "image/gif",
       },
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/__grok/manifest.webmanifest" },
