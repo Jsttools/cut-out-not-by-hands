@@ -42,9 +42,9 @@ type Dust = {
 
 const VERSE_MS = 4000;
 const WIN_VERSE_MS = 5000;
-const WIN_IMPACT = 0.3;
-const WIN_FOCUS_END = 0.55;
-const WIN_BREAK = 0.72;
+const WIN_IMPACT = 0.46;
+const WIN_FOCUS_END = 0.68;
+const WIN_BREAK = 0.68;
 const VERSE_34 =
   "You looked on until a stone was cut out, not by hands, and it struck the image on its feet of iron and of clay and crushed them.";
 const VERSE_45 =
@@ -65,27 +65,18 @@ function easeInOut(t: number): number {
   return x < 0.5 ? 2 * x * x : 1 - ((-2 * x + 2) ** 2) / 2;
 }
 
-function cameraMove(progress: number, impacted: boolean): { zoom: number; x: number; y: number } {
+function cameraMove(progress: number, impacted: boolean): { zoom: number; x: number; y: number; follow: number } {
   if (!impacted) {
     const t = clamp01(progress / WIN_IMPACT);
-    const push = clamp01((t - 0.28) / 0.72);
-    return { zoom: 1 + 1.32 * easeInOut(push), x: 0, y: 0 };
+    return { zoom: 1.06 + 0.18 * t, x: 0, y: 0, follow: 0.8 };
   }
-  const focusT = clamp01((progress - WIN_IMPACT) / (WIN_FOCUS_END - WIN_IMPACT));
   if (progress < WIN_FOCUS_END) {
-    const punch = Math.sin(Math.min(1, focusT / 0.16) * Math.PI) * 0.18;
-    return {
-      zoom: 2.32 + punch + focusT * 0.05,
-      x: Math.sin(focusT * Math.PI * 2) * 4,
-      y: 0,
-    };
+    const t = clamp01((progress - WIN_IMPACT) / (WIN_FOCUS_END - WIN_IMPACT));
+    const pull = easeInOut(clamp01(t / 0.7));
+    return { zoom: 1.24 + (2.45 - 1.24) * pull, x: 0, y: 0, follow: 0.8 * (1 - pull) };
   }
-  if (progress < WIN_BREAK) {
-    const t = easeInOut((progress - WIN_FOCUS_END) / (WIN_BREAK - WIN_FOCUS_END));
-    return { zoom: 2.37 + (0.84 - 2.37) * t, x: 0, y: t * 8 };
-  }
-  const t = easeInOut((progress - WIN_BREAK) / (1 - WIN_BREAK));
-  return { zoom: 0.84, x: 0, y: 8 + t * 18 };
+  const t = 1 - (1 - clamp01((progress - WIN_FOCUS_END) / (1 - WIN_FOCUS_END))) ** 3;
+  return { zoom: 2.45 + (0.8 - 2.45) * t, x: 0, y: t * 36, follow: 0 };
 }
 
 function makeDust(): Dust[] {
@@ -270,8 +261,8 @@ export function ImmenseGame() {
       if (win) {
         local += dt;
         if (stage === "flight") {
-          progress = Math.min(WIN_IMPACT, (local / 1.4) * WIN_IMPACT);
-          if (local >= 1.4) {
+          progress = Math.min(WIN_IMPACT, (local / 2.8) * WIN_IMPACT);
+          if (local >= 2.8) {
             impacted = true;
             stage = "focus";
             local = 0;
@@ -280,26 +271,19 @@ export function ImmenseGame() {
             sfxImpact(true);
           }
         } else if (stage === "focus") {
-          progress = WIN_IMPACT + (Math.min(local, 2) / 2) * (WIN_FOCUS_END - WIN_IMPACT);
-          if (local >= 2) {
+          progress = WIN_IMPACT + (Math.min(local, 1.3) / 1.3) * (WIN_FOCUS_END - WIN_IMPACT);
+          if (local >= 1.3) {
             stage = "crash";
             local = 0;
             trauma = 0.85;
             setDust(makeDust());
           }
         } else {
-          const zoomOut = 1.2;
-          const breaking = 2.05;
-          if (local < zoomOut) {
-            progress = WIN_FOCUS_END + (local / zoomOut) * (WIN_BREAK - WIN_FOCUS_END);
-          } else {
-            const t = Math.min(1, (local - zoomOut) / breaking);
-            progress = WIN_BREAK + t * (1 - WIN_BREAK);
-            if (local >= zoomOut + breaking) {
-              setStrike({ progress: 1, trauma: 0, impacted: true });
-              finishStrike();
-              return;
-            }
+          progress = WIN_FOCUS_END + Math.min(1, local / 1.9) * (1 - WIN_FOCUS_END);
+          if (local >= 1.9) {
+            setStrike({ progress: 1, trauma: 0, impacted: true });
+            finishStrike();
+            return;
           }
         }
       } else if (freeze > 0) {
@@ -452,19 +436,19 @@ export function ImmenseGame() {
   const breaking =
     verdict === true && strike.impacted && (strike.progress >= WIN_BREAK || phase === "fallen");
   const zooming = verdict === true && (phase === "striking" || phase === "fallen");
-  const camera = zooming ? cameraMove(strike.progress, strike.impacted) : { zoom: 1, x: 0, y: 0 };
+  const camera = zooming ? cameraMove(strike.progress, strike.impacted) : { zoom: 1, x: 0, y: 0, follow: 0 };
   const shake = strike.trauma * strike.trauma;
   const now = strike.trauma > 0.02 ? performance.now() : 0;
 
   const flightT = verdict
     ? clamp01(strike.progress / WIN_IMPACT)
     : clamp01((strike.progress - 0.02) / 0.36);
-  const eased = verdict ? easeInOut(flightT) : 1 - Math.pow(1 - flightT, 3);
+  const eased = verdict ? flightT : 1 - Math.pow(1 - flightT, 3);
   const after = strike.impacted ? clamp01((strike.progress - 0.38) / 0.62) : 0;
   const stoneX = path ? path.fromX + (path.toX - path.fromX) * eased : 0;
   const arc = Math.sin(flightT * Math.PI) * (verdict ? 52 : 72);
   const stoneY = path ? path.fromY + (path.toY - path.fromY) * eased - arc : 0;
-  const stoneScale = !strike.impacted ? 0.65 + 0.4 * flightT : verdict ? 1.2 : 1.05 - after * 0.2;
+  const stoneScale = !strike.impacted ? 0.5 + 0.7 * flightT : verdict ? 1.35 : 1.05 - after * 0.2;
   const stoneOpacity =
     phase === "striking" || (verdict === true && phase === "fallen")
       ? strike.progress > 0.01
@@ -475,6 +459,9 @@ export function ImmenseGame() {
             : 1
         : 0
       : 0;
+  const sceneBox = sceneRef.current?.getBoundingClientRect();
+  const followX = sceneBox && path ? (sceneBox.width / 2 - stoneX) * camera.follow : 0;
+  const followY = sceneBox && path ? (sceneBox.height * 0.42 - stoneY) * camera.follow : 0;
   const readingVerse = verdict ? VERSE_45 : VERSE_34;
   const readingCite = verdict ? "Daniel 2:45" : "Daniel 2:34";
 
@@ -524,7 +511,7 @@ export function ImmenseGame() {
                 style={
                   zooming
                     ? {
-                        transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})`,
+                        transform: `translate(${camera.x + followX}px, ${camera.y + followY}px) scale(${camera.zoom})`,
                         transformOrigin: path ? `${path.toX}px ${path.toY}px` : "50% 82%",
                       }
                     : undefined
@@ -752,8 +739,8 @@ function TitleScreen({ best, onBegin }: { best: number | null; onBegin: () => vo
         </button>
         <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted sm:mt-5 sm:text-base">
           Drag each name from the side onto the image, in any order. The part you touch takes that
-          metal. When the timer ends, a true march reads Daniel 2:45. The stone strikes the feet,
-          holds there, then the view pulls back as the image crashes and breaks.
+          metal. When the timer ends, a true march reads Daniel 2:45. The stone flies slowly into the
+          feet, the view closes in, then pulls back as the image breaks and falls.
         </p>
         <p className="mt-4 text-sm text-muted">
           {best == null ? "No fall recorded yet." : `Best fall ${formatElapsed(best)}`}

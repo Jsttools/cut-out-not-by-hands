@@ -336,8 +336,8 @@
 }
 
 .is-breaking .statue-hit {
-  animation: shatter 2.05s cubic-bezier(0.4, 0.05, 0.55, 1) forwards;
-  animation-delay: calc((6 - var(--i)) * 70ms);
+  animation: shatter 1.9s cubic-bezier(0.45, 0.02, 0.7, 1) forwards;
+  animation-delay: calc((4 - var(--i)) * 60ms);
 }
 
 @keyframes shatter {
@@ -345,16 +345,16 @@
     transform: none;
     opacity: 1;
   }
-  32% {
+  22% {
     transform:
-      translate(calc((var(--i) - 3) * 0.28rem), 0.2rem)
-      rotate(calc(var(--tilt) * 0.55));
+      translate(calc((var(--i) - 2) * 0.35rem), 0.15rem)
+      rotate(calc(var(--tilt) * 0.4));
   }
   100% {
     transform:
-      translate(calc((var(--i) - 3) * 1.25rem), calc(3.1rem + var(--i) * 0.08rem))
-      rotate(calc(var(--tilt) * 2.1));
-    opacity: 0.9;
+      translate(calc((var(--i) - 2) * 2.1rem), calc(7.5rem + var(--i) * 0.35rem))
+      rotate(calc(var(--tilt) * 2.4));
+    opacity: 0.88;
   }
 }
 
