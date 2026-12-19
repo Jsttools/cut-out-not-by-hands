@@ -143,9 +143,11 @@
 .play-fit {
   display: flex;
   height: 100%;
+  box-sizing: border-box;
   align-items: flex-end;
   justify-content: center;
-  padding: 0.35rem 0.35rem 0.45rem;
+  padding: 0.35rem 0.45rem 0.45rem 0.2rem;
+  padding-right: 8.4rem;
 }
 
 .power-overlay {
@@ -154,7 +156,7 @@
   top: 0.7rem;
   right: 0.7rem;
   display: flex;
-  width: min(16rem, 42vw);
+  width: 7.6rem;
   flex-direction: column;
   gap: 0.55rem;
 }
@@ -189,24 +191,36 @@
 .statue-pad {
   display: flex;
   height: 100%;
-  flex: none;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  container-type: size;
   align-items: flex-end;
+  justify-content: center;
   padding-left: 6.2rem;
 }
 
 .statue-frame {
   position: relative;
   z-index: 10;
-  height: 100%;
+  height: min(100cqh, calc(100cqw * 1202 / 375));
   width: auto;
   aspect-ratio: 375 / 1202;
   flex: none;
-  max-height: 100%;
 }
 
 @media (min-width: 640px) {
   .statue-pad {
     padding-left: 8.4rem;
+  }
+
+  .play-fit {
+    padding-right: 18rem;
+  }
+
+  .power-overlay {
+    width: min(16rem, 30vw);
   }
 }
 
