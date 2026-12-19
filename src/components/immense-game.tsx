@@ -968,6 +968,7 @@ function HelpScreen({ onBack }: { onBack: () => void }) {
         <LanguageButton />
       </div>
       <p className="help-note">A language change sends the app’s labels to Google Translate.</p>
+      <SourceLine label="All copyright acknowledged" />
     </div>
   );
 }
@@ -1032,6 +1033,26 @@ function TitleScreen({
   );
 }
 
+const IMAGE_SOURCE = "https://www.jw.org/en/library/bible/nwt/appendix-b/daniel-2-image/";
+
+const MARCH_DATES = [
+  ["607 B.C.E.", "Start of Babylon as the world power (Nebuchadnezzar destroys Jerusalem)."],
+  ["539 B.C.E. (and 537 B.C.E.)", "Medo-Persia conquers Babylon; Cyrus decrees the return of the Jews to Jerusalem."],
+  ["331 B.C.E.", "Greece becomes the world power (Alexander the Great conquers Persia)."],
+  ["63 B.C.E. / 30 B.C.E. (and 70 C.E.)", "Rome begins ruling over Israel / emerges as dominant power; later destroys Jerusalem."],
+  ["1914–1918 C.E.", "Anglo-American World Power comes into being during World War I."],
+] as const;
+
+function SourceLine({ label }: { label: string }) {
+  return (
+    <p className="source-line">
+      {label}
+      <a href={IMAGE_SOURCE} target="_blank" rel="noreferrer">
+        {IMAGE_SOURCE}
+      </a>
+    </p>
+  );
+}
 function Result({
   slots,
   best,
@@ -1046,7 +1067,19 @@ function Result({
   return (
     <div className="rounded-card border border-line bg-bg p-4" data-testid="verdict">
       <h2 className="font-display text-2xl text-gold">{won ? "Correct" : "Out of order"}</h2>
-      {won ? null : (
+      {won ? (
+        <>
+          <ol className="march-dates">
+            {MARCH_DATES.map(([when, text]) => (
+              <li key={when}>
+                <strong>{when}</strong>
+                <span> — {text}</span>
+              </li>
+            ))}
+          </ol>
+          <SourceLine label="All copyright" />
+        </>
+      ) : (
         <p className="mt-2 text-sm leading-relaxed text-muted">
           The image did not break. Head to feet was not the true march.
         </p>
