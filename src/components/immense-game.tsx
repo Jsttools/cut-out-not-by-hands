@@ -124,6 +124,16 @@ export function ImmenseGame() {
   const [secondsLeft, setSecondsLeft] = useState(DURATION);
   const [hover, setHover] = useState<number | null>(null);
   const [ghost, setGhost] = useState<{ id: PowerId; x: number; y: number } | null>(null);
+  const [glow, setGlow] = useState<{ x: number; y: number } | null>(null);
+  const [flight, setFlight] = useState<{
+    id: PowerId;
+    x: number;
+    y: number;
+    toX: number;
+    toY: number;
+    key: number;
+  } | null>(null);
+  const [flightLive, setFlightLive] = useState(false);
   const [best, setBest] = useState<number | null>(null);
   const [lastElapsed, setLastElapsed] = useState<number | null>(null);
   const [verdict, setVerdict] = useState<boolean | null>(null);
@@ -324,6 +334,17 @@ export function ImmenseGame() {
   }, [phase, finishStrike]);
 
   useEffect(() => {
+    if (!flight) return;
+    setFlightLive(false);
+    const frame = requestAnimationFrame(() => setFlightLive(true));
+    const timer = window.setTimeout(() => setFlight(null), 320);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [flight]);
+
+  useEffect(() => {
     return () => {
       endDragListeners.current();
       dragRef.current = null;
@@ -332,7 +353,24 @@ export function ImmenseGame() {
 
   const endDragListeners = useRef<() => void>(() => {});
 
-  const place = useCallback((id: PowerId, index: number) => {
+  const slotFromPoint = useCallback((clientX: number, clientY: number) => {
+    const frame = sceneRef.current?.querySelector(".statue-frame");
+    if (!(frame instanceof HTMLElement)) return null;
+    const box = frame.getBoundingClientRect();
+    if (box.width < 8 || box.height < 8) return null;
+    const padX = box.width * 0.22;
+    const y = (clientY - box.top) / box.height;
+    if (clientX < box.left - padX || clientX > box.right + padX) return null;
+    if (y < -0.04 || clientY > box.bottom + box.height * 0.1) return null;
+    if (y >= 0.8) return 4;
+    if (y >= 0.7) return 3;
+    if (y >= 0.45) return 2;
+    if (y >= 0.27) return 1;
+    if (y >= -0.04) return 0;
+    return null;
+  }, []);
+
+  const place = useCallback((id: PowerId, index: number, from?: { x: number; y: number }) => {
     if (phaseRef.current !== "playing") return;
     const prev = slotsRef.current;
     const next = placeOnImage(prev, id, index);
@@ -342,6 +380,20 @@ export function ImmenseGame() {
     const correct = POWERS[index]?.id === id;
     sfxMetal(id, correct);
     if (correct && isCorrectOrder(next)) sfxMarch();
+    if (reduceRef.current || !from) return;
+    const frame = sceneRef.current?.querySelector(".statue-frame");
+    const part = PARTS[index];
+    if (!(frame instanceof HTMLElement) || !part) return;
+    const box = frame.getBoundingClientRect();
+    setFlightLive(false);
+    setFlight({
+      id,
+      x: from.x,
+      y: from.y,
+      toX: box.left + box.width / 2,
+      toY: box.top + box.height * (part.top + part.height / 2),
+      key: performance.now(),
+    });
   }, []);
 
   const lift = useCallback((id: PowerId) => {
@@ -358,10 +410,21 @@ export function ImmenseGame() {
     if (!drag.moved) return;
     setGhost({ id: drag.id, x: event.clientX, y: event.clientY });
     const under = document.elementFromPoint(event.clientX, event.clientY);
-    const slot = under?.closest("[data-slot]");
-    const raw = slot instanceof HTMLElement ? slot.dataset.slot : undefined;
-    setHover(raw == null ? null : Number(raw));
-  }, []);
+    if (under?.closest("[data-tray]")) {
+      setHover(null);
+      setGlow(null);
+      return;
+    }
+    const index = slotFromPoint(event.clientX, event.clientY);
+    setHover(index);
+    const frame = sceneRef.current?.querySelector(".statue-frame");
+    if (index == null || !(frame instanceof HTMLElement)) {
+      setGlow(null);
+      return;
+    }
+    const box = frame.getBoundingClientRect();
+    setGlow({ x: event.clientX - box.left, y: event.clientY - box.top });
+  }, [slotFromPoint]);
 
   const onPointerUp = useCallback(
     (event: PointerEvent) => {
@@ -371,24 +434,32 @@ export function ImmenseGame() {
       endDragListeners.current();
       setGhost(null);
       setHover(null);
+      setGlow(null);
       if (phaseRef.current !== "playing") return;
       if (!drag.moved) {
         setSelected((current) => (current === drag.id ? null : drag.id));
         return;
       }
       const under = document.elementFromPoint(event.clientX, event.clientY);
-      const slot = under?.closest("[data-slot]");
-      if (slot instanceof HTMLElement && slot.dataset.slot != null) {
-        place(drag.id, Number(slot.dataset.slot));
-        setSelected(null);
-        return;
-      }
+      const from = { x: event.clientX, y: event.clientY };
       if (under?.closest("[data-tray]")) {
         lift(drag.id);
         setSelected(null);
+        return;
+      }
+      const index = slotFromPoint(event.clientX, event.clientY);
+      if (index != null) {
+        place(drag.id, index, from);
+        setSelected(null);
+        return;
+      }
+      const slot = under?.closest("[data-slot]");
+      if (slot instanceof HTMLElement && slot.dataset.slot != null) {
+        place(drag.id, Number(slot.dataset.slot), from);
+        setSelected(null);
       }
     },
-    [lift, place],
+    [lift, place, slotFromPoint],
   );
 
   const startDrag = useCallback(
@@ -556,6 +627,13 @@ export function ImmenseGame() {
                   const truth = POWERS[index]!;
                   const correct = id === truth.id;
                   const isFeet = index === PARTS.length - 1;
+                  const hit = isFeet
+                    ? { top: 0.8, height: 0.24, left: -0.18, width: 1.36 }
+                    : { top: part.top, height: part.height, left: 0, width: 1 };
+                  const metalTop = ((part.top - hit.top) / hit.height) * 100;
+                  const metalHeight = (part.height / hit.height) * 100;
+                  const metalLeft = ((-hit.left) / hit.width) * 100;
+                  const metalWidth = (1 / hit.width) * 100;
                   return (
                     <button
                       key={part.part}
@@ -565,6 +643,7 @@ export function ImmenseGame() {
                       data-testid={`slot-${index}`}
                       className={cx(
                         "statue-hit",
+                        isFeet && "is-feet",
                         hover === index && "is-hover",
                         id != null && "is-set",
                         selected != null && selected === id && "is-hover",
@@ -572,20 +651,30 @@ export function ImmenseGame() {
                         judged && id != null && !correct && "is-wrong",
                       )}
                       style={{
-                        top: `${part.top * 100}%`,
-                        height: `${part.height * 100}%`,
+                        top: `${hit.top * 100}%`,
+                        height: `${hit.height * 100}%`,
+                        left: `${hit.left * 100}%`,
+                        width: `${hit.width * 100}%`,
                         ["--i" as string]: index,
                         ["--tilt" as string]: index % 2 === 0 ? "-6deg" : "7deg",
                       }}
                       onPointerDown={(event) => {
                         if (id) startDrag(event, id);
                       }}
-                      onPointerUp={() => {
+                      onPointerUp={(event) => {
                         if (dragRef.current) return;
                         if (phaseRef.current !== "playing") return;
                         const choice = selectedRef.current;
                         if (!choice) return;
-                        place(choice, index);
+                        const chip = document.querySelector(`[data-testid="chip-${choice}"]`);
+                        const from =
+                          chip instanceof HTMLElement
+                            ? {
+                                x: chip.getBoundingClientRect().left + chip.getBoundingClientRect().width / 2,
+                                y: chip.getBoundingClientRect().top + chip.getBoundingClientRect().height / 2,
+                              }
+                            : { x: event.clientX, y: event.clientY };
+                        place(choice, index, from);
                         setSelected(null);
                       }}
                       onKeyDown={(event) => {
@@ -604,14 +693,31 @@ export function ImmenseGame() {
                       <span
                         className={cx("statue-metal", id ? metalClass(id) : "metal-stone")}
                         style={{
+                          top: `${metalTop}%`,
+                          height: `${metalHeight}%`,
+                          left: `${metalLeft}%`,
+                          width: `${metalWidth}%`,
                           ["--mask-h" as string]: `${100 / part.height}%`,
                           ["--mask-y" as string]: `${(part.top / (1 - part.height)) * 100}%`,
                         }}
                       />
-                      <span className="statue-tag">{part.part}</span>
+                      <span
+                        className="statue-tag"
+                        style={
+                          isFeet
+                            ? {
+                                top: `${metalTop + metalHeight / 2}%`,
+                                right: `calc(${((1 - hit.left) / hit.width) * 100}% + 0.45rem)`,
+                              }
+                            : undefined
+                        }
+                      >
+                        {part.part}
+                      </span>
                     </button>
                   );
                 })}
+                {glow ? <span className="finger-glow" style={{ left: glow.x, top: glow.y }} /> : null}
                 {phase === "playing" && best != null ? (
                   <>
                     <div
@@ -714,12 +820,18 @@ export function ImmenseGame() {
       )}
 
       {ghost ? (
+        <div className="name-ghost" style={{ left: ghost.x, top: ghost.y }} aria-hidden="true">
+          {powerById(ghost.id).name}
+        </div>
+      ) : null}
+      {flight ? (
         <div
-          className="name-ghost"
-          style={{ left: ghost.x, top: ghost.y }}
+          key={flight.key}
+          className={cx("name-ghost", "is-flying", flightLive && "is-landed")}
+          style={{ left: flightLive ? flight.toX : flight.x, top: flightLive ? flight.toY : flight.y }}
           aria-hidden="true"
         >
-          {powerById(ghost.id).name}
+          {powerById(flight.id).name}
         </div>
       ) : null}
     </main>
