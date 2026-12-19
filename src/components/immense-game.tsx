@@ -447,7 +447,6 @@ export function ImmenseGame() {
   }
 
   const tray = order.filter((id) => !slots.includes(id));
-  const placed = slots.filter(Boolean).length;
   const urgent = phase === "playing" && secondsLeft <= 10;
   const judged = phase === "fallen" || phase === "standing" || (phase === "striking" && strike.impacted);
   const breaking =
@@ -505,12 +504,6 @@ export function ImmenseGame() {
               <span className="font-display text-lg tabular-nums">{formatClock(secondsLeft)}</span>
             </div>
           </header>
-
-          <p className="mt-3 text-sm leading-relaxed text-muted">
-            Drag a name from the side onto any part. That part takes the metal at once. If the march is
-            true, Daniel 2:45 is read: the stone strikes the feet, holds, then the view pulls back as
-            the image crashes and breaks. {placed} of 7 set.
-          </p>
 
           <div className="play-board mt-4 grid flex-1 items-start gap-3">
             <section
