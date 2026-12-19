@@ -758,8 +758,8 @@ function FallScreen({
       <video
         ref={videoRef}
         className="intro-video"
-        src={`${import.meta.env.BASE_URL}immense-fall.mp4`}
-        poster={`${import.meta.env.BASE_URL}immense-fall.jpg`}
+        src={`${import.meta.env.BASE_URL}immense-strike.mp4`}
+        poster={`${import.meta.env.BASE_URL}immense-strike.jpg`}
         width={448}
         height={672}
         autoPlay={playing}
