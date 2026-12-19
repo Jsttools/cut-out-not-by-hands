@@ -41,9 +41,9 @@ type Dust = {
 };
 
 const VERSE_MS = 4000;
-const WIN_IMPACT = 0.46;
-const WIN_FOCUS_END = 0.68;
-const WIN_BREAK = 0.68;
+const WIN_IMPACT = 2.7 / 5.2;
+const WIN_FOCUS_END = 3.4 / 5.2;
+const WIN_BREAK = 3.4 / 5.2;
 const VERSE_34 =
   "You looked on until a stone was cut out, not by hands, and it struck the image on its feet of iron and of clay and crushed them.";
 
@@ -63,14 +63,16 @@ function easeInOut(t: number): number {
 }
 
 function cameraMove(progress: number, impacted: boolean): { zoom: number; lift: number } {
-  if (!impacted) return { zoom: 1, lift: 0 };
+  const approach = easeInOut(clamp01((progress / WIN_IMPACT - 0.62) / 0.38));
+  if (!impacted && progress < WIN_IMPACT) {
+    return { zoom: 1 + 0.22 * approach, lift: -18 * approach };
+  }
   if (progress < WIN_FOCUS_END) {
-    const t = clamp01((progress - WIN_IMPACT) / (WIN_FOCUS_END - WIN_IMPACT));
-    const pull = easeInOut(clamp01(t / 0.55));
-    return { zoom: 1 + 0.72 * pull, lift: -88 * pull };
+    const t = easeInOut(clamp01((progress - WIN_IMPACT) / (WIN_FOCUS_END - WIN_IMPACT)));
+    return { zoom: 1.22 + (1.58 - 1.22) * t, lift: -18 + (-58 - -18) * t };
   }
   const t = 1 - (1 - clamp01((progress - WIN_FOCUS_END) / (1 - WIN_FOCUS_END))) ** 2;
-  return { zoom: 1.72 + (1 - 1.72) * t, lift: -88 * (1 - t) };
+  return { zoom: 1.58 + (1 - 1.58) * t, lift: -58 * (1 - t) };
 }
 
 function makeDust(): Dust[] {
@@ -242,9 +244,7 @@ export function ImmenseGame() {
     let progress = 0;
     let trauma = 0;
     let impacted = false;
-    let freeze = 0;
     const win = isCorrectOrder(slotsRef.current);
-    let stage: "flight" | "focus" | "crash" = "flight";
     let local = 0;
 
     const loop = (now: number) => {
@@ -254,47 +254,28 @@ export function ImmenseGame() {
 
       if (win) {
         local += dt;
-        if (stage === "flight") {
-          progress = Math.min(WIN_IMPACT, (local / 3.05) * WIN_IMPACT);
-          if (local >= 3.05) {
-            impacted = true;
-            stage = "focus";
-            local = 0;
-            trauma = 1;
-            setDust(makeDust());
-            sfxImpact(true);
-          }
-        } else if (stage === "focus") {
-          progress = WIN_IMPACT + (Math.min(local, 0.35) / 0.35) * (WIN_FOCUS_END - WIN_IMPACT);
-          if (local >= 0.35) {
-            stage = "crash";
-            local = 0;
-            trauma = 0.7;
-            setDust(makeDust());
-          }
-        } else {
-          progress = WIN_FOCUS_END + Math.min(1, local / 0.6) * (1 - WIN_FOCUS_END);
-          if (local >= 0.6) {
-            setStrike({ progress: 1, trauma: 0, impacted: true });
-            finishStrike();
-            return;
-          }
-        }
-      } else if (freeze > 0) {
-        freeze -= dt;
-      } else if (!impacted) {
-        progress += dt / 8;
-        if (progress >= 0.38) {
+        progress = Math.min(1, local / 5.2);
+        if (!impacted && local >= 2.7) {
           impacted = true;
-          freeze = 0.12;
+          trauma = 1;
+          setDust(makeDust());
+          sfxImpact(true);
+        }
+        if (local >= 5.2) {
+          setStrike({ progress: 1, trauma: 0, impacted: true });
+          finishStrike();
+          return;
+        }
+      } else {
+        local += dt;
+        progress = Math.min(1, local / 4.4);
+        if (!impacted && local >= 2.9) {
+          impacted = true;
           trauma = 0.55;
-          progress = 0.38;
           setDust(makeDust());
           sfxImpact(false);
         }
-      } else {
-        progress += dt / 1.15;
-        if (progress >= 1) {
+        if (local >= 4.4) {
           setStrike({ progress: 1, trauma: 0, impacted: true });
           finishStrike();
           return;
@@ -436,8 +417,8 @@ export function ImmenseGame() {
 
   const flightT = verdict
     ? clamp01(strike.progress / WIN_IMPACT)
-    : clamp01((strike.progress - 0.02) / 0.36);
-  const eased = flightT;
+    : clamp01(strike.progress / 0.66);
+  const eased = easeInOut(flightT);
   const after = strike.impacted ? clamp01((strike.progress - 0.38) / 0.62) : 0;
   const stoneX = path ? path.fromX + (path.toX - path.fromX) * eased : 0;
   const stoneY = path ? path.fromY + (path.toY - path.fromY) * eased : 0;
@@ -592,13 +573,6 @@ export function ImmenseGame() {
               </div>
               </div>
 
-              {path && (phase === "striking" || phase === "fallen") ? (
-                <svg className="trajectory" aria-hidden="true">
-                  <line x1={path.fromX} y1={path.fromY} x2={path.toX} y2={path.toY} />
-                  <circle cx={path.toX} cy={path.toY} r="8" />
-                </svg>
-              ) : null}
-
               {phase === "striking" || phase === "fallen" ? (
                 <div
                   className="stone"
@@ -606,7 +580,7 @@ export function ImmenseGame() {
                     left: stoneX,
                     top: stoneY,
                     opacity: stoneOpacity,
-                    transform: `translate(-50%, -50%) scale(${stoneScale}) rotate(${flightT * 70}deg)`,
+                    transform: `translate(-50%, -50%) scale(${stoneScale}) rotate(${flightT * 28}deg)`,
                   }}
                   aria-hidden="true"
                 />
@@ -670,18 +644,6 @@ export function ImmenseGame() {
                   <p className="power-hint">Every part is filled. Cut the stone, or drag a name back here.</p>
                 ) : null}
               </div>
-              ) : null}
-
-              {phase === "striking" ? (
-                <p className="play-caption">
-                  {verdict && strike.impacted && strike.progress < WIN_FOCUS_END
-                    ? "The stone holds at the feet."
-                    : verdict && strike.progress >= WIN_BREAK
-                      ? "The image crashes and breaks."
-                      : strike.impacted
-                        ? "The stone does not fit."
-                        : "The stone is in the air."}
-                </p>
               ) : null}
 
               {phase === "fallen" || phase === "standing" ? (

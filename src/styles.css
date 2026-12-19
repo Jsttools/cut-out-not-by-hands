@@ -169,20 +169,6 @@
   line-height: 1.35;
 }
 
-.play-caption {
-  position: absolute;
-  z-index: 30;
-  right: 0.8rem;
-  bottom: 0.7rem;
-  left: 0.8rem;
-  margin: 0;
-  text-align: center;
-  color: var(--color-gold);
-  font-family: var(--font-display);
-  font-size: 0.95rem;
-  pointer-events: none;
-}
-
 .play-result {
   position: absolute;
   z-index: 32;
@@ -421,32 +407,9 @@
   height: 100%;
 }
 
-.trajectory {
-  position: absolute;
-  inset: 0;
-  z-index: 36;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.trajectory line {
-  stroke: var(--color-gold);
-  stroke-width: 3;
-  stroke-dasharray: 12 10;
-  stroke-linecap: round;
-}
-
-.trajectory circle {
-  fill: none;
-  stroke: var(--color-gold);
-  stroke-width: 3;
-}
-
 .is-breaking .statue-hit {
-  animation: shatter 0.85s cubic-bezier(0.4, 0.02, 0.7, 1) forwards;
-  animation-delay: calc((4 - var(--i)) * 30ms);
+  animation: shatter 1.8s cubic-bezier(0.45, 0.02, 0.62, 1) forwards;
+  animation-delay: calc((4 - var(--i)) * 40ms);
 }
 
 @keyframes shatter {
