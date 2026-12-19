@@ -304,6 +304,34 @@
   color: var(--color-fg);
 }
 
+.intro-screen {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  background: #111;
+}
+
+.intro-video {
+  width: min(28rem, 92vw);
+  max-height: 92vh;
+  background: #111;
+  object-fit: contain;
+}
+
+.intro-skip {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 2;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-bg) 78%, transparent);
+  padding: 0.45rem 0.95rem;
+  color: var(--color-gold);
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+}
+
 .title-statue {
   max-height: min(54vh, 32rem);
 }

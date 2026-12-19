@@ -18,7 +18,7 @@ import {
 } from "@/game/powers";
 import { sfxCut, sfxImpact, sfxPlace, sfxTick, unlockAudio } from "@/game/audio";
 
-type Phase = "title" | "playing" | "reading" | "striking" | "fallen" | "standing";
+type Phase = "intro" | "title" | "playing" | "reading" | "striking" | "fallen" | "standing";
 
 type Strike = {
   progress: number;
@@ -117,7 +117,7 @@ function makeDust(): Dust[] {
 }
 
 export function ImmenseGame() {
-  const [phase, setPhase] = useState<Phase>("title");
+  const [phase, setPhase] = useState<Phase>("intro");
   const [order, setOrder] = useState<PowerId[]>(() => POWERS.map((power) => power.id));
   const [slots, setSlots] = useState<(PowerId | null)[]>(emptySlots);
   const [selected, setSelected] = useState<PowerId | null>(null);
@@ -467,7 +467,9 @@ export function ImmenseGame() {
 
   return (
     <main className="min-h-screen bg-bg text-fg">
-      {phase === "title" ? (
+      {phase === "intro" ? (
+        <IntroScreen onDone={() => setPhase("title")} />
+      ) : phase === "title" ? (
         <TitleScreen best={best} onBegin={startRound} />
       ) : (
         <div className="play-screen">
@@ -695,6 +697,43 @@ export function ImmenseGame() {
         </div>
       ) : null}
     </main>
+  );
+}
+
+function IntroScreen({ onDone }: { onDone: () => void }) {
+  const done = useRef(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const finish = () => {
+    if (done.current) return;
+    done.current = true;
+    onDone();
+  };
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      video.pause();
+    }
+  }, []);
+
+  return (
+    <div className="intro-screen">
+      <video
+        ref={videoRef}
+        className="intro-video"
+        src={`${import.meta.env.BASE_URL}immense-intro.mp4`}
+        autoPlay
+        muted
+        playsInline
+        preload="auto"
+        onEnded={finish}
+        onError={finish}
+      />
+      <button type="button" className="intro-skip" onClick={finish}>
+        Skip
+      </button>
+    </div>
   );
 }
 
