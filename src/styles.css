@@ -342,8 +342,48 @@
   margin-inline: auto;
 }
 
-.language-control {
-  position: relative;
+.help-link {
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: transparent;
+  padding: 0.2rem 0.65rem;
+  color: var(--color-gold);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+}
+
+.help-screen {
+  max-width: 40rem;
+  margin-inline: auto;
+  min-height: 100vh;
+  padding: 1.25rem 1.25rem 3rem;
+}
+
+.help-back {
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+  color: var(--color-gold);
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+}
+
+.help-note {
+  max-width: 36rem;
+  margin-top: 1.25rem;
+  color: var(--color-fg);
+  font-size: 1.35rem;
+  line-height: 1.45;
+}
+
+.help-screen .language-menu {
+  min-width: 16rem;
+}
+
+.help-screen .language-option {
+  padding: 0.75rem 0.9rem;
+  font-size: 1.2rem;
 }
 
 .google-translate-host {

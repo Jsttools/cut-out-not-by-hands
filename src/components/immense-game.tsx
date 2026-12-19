@@ -18,7 +18,7 @@ import {
 } from "@/game/powers";
 import { sfxCut, sfxImpact, sfxPlace, sfxTick, unlockAudio } from "@/game/audio";
 
-type Phase = "intro" | "title" | "playing" | "reading" | "striking" | "triumph" | "fallen" | "standing";
+type Phase = "intro" | "title" | "help" | "playing" | "reading" | "striking" | "triumph" | "fallen" | "standing";
 
 type Strike = {
   progress: number;
@@ -470,8 +470,10 @@ export function ImmenseGame() {
     <main className="min-h-screen bg-bg text-fg">
       {phase === "intro" ? (
         <IntroScreen onDone={() => setPhase("title")} />
+      ) : phase === "help" ? (
+        <HelpScreen onBack={() => setPhase("title")} />
       ) : phase === "title" ? (
-        <TitleScreen best={best} onBegin={startRound} />
+        <TitleScreen best={best} onBegin={startRound} onHelp={() => setPhase("help")} />
       ) : phase === "triumph" || (phase === "fallen" && verdict) ? (
         <FallScreen
           playing={phase === "triumph"}
@@ -933,7 +935,7 @@ function LanguageButton({ compact = false }: { compact?: boolean }) {
         type="button"
         className={cx(
           "action rounded-card border border-line bg-surface font-display tracking-wide text-gold",
-          compact ? "px-2 py-1 text-xs" : "px-3 py-2 text-sm",
+          compact ? "px-2 py-1 text-xs" : "px-5 py-3 text-lg",
         )}
         aria-expanded={open}
         aria-controls="language-menu"
@@ -955,7 +957,30 @@ function LanguageButton({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function TitleScreen({ best, onBegin }: { best: number | null; onBegin: () => void }) {
+function HelpScreen({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="help-screen">
+      <button type="button" className="help-back" onClick={onBack}>
+        Back
+      </button>
+      <h1 className="mt-8 font-display text-4xl text-gold sm:text-5xl">Help</h1>
+      <div className="mt-8">
+        <LanguageButton />
+      </div>
+      <p className="help-note">A language change sends the app’s labels to Google Translate.</p>
+    </div>
+  );
+}
+
+function TitleScreen({
+  best,
+  onBegin,
+  onHelp,
+}: {
+  best: number | null;
+  onBegin: () => void;
+  onHelp: () => void;
+}) {
   return (
     <div className="mx-auto grid min-h-screen w-full max-w-6xl grid-cols-[minmax(0,1fr)_9rem] items-center gap-4 px-4 py-8 sm:grid-cols-[minmax(0,1fr)_15rem] md:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12 lg:py-10">
       <div className="max-w-xl">
@@ -972,7 +997,9 @@ function TitleScreen({ best, onBegin }: { best: number | null; onBegin: () => vo
           >
             Start
           </button>
-          <LanguageButton />
+          <button type="button" className="help-link" onClick={onHelp}>
+            Help
+          </button>
         </div>
         <p className="mt-5 max-w-lg text-lg leading-relaxed text-fg sm:text-xl">
           Drag each name onto the image. When the timer ends, if the order is correct, see Daniel
