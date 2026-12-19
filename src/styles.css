@@ -392,8 +392,8 @@
 .stone {
   position: absolute;
   z-index: 40;
-  width: 2.75rem;
-  height: 2.35rem;
+  width: 3.6rem;
+  height: 3.1rem;
   border-radius: 42% 58% 48% 52%;
   background:
     radial-gradient(circle at 32% 28%, #fffaf2, #d9d3c6 36%, #6a645a 78%);
@@ -422,8 +422,8 @@
 }
 
 .is-breaking .statue-hit {
-  animation: shatter 1.9s cubic-bezier(0.45, 0.02, 0.7, 1) forwards;
-  animation-delay: calc((4 - var(--i)) * 60ms);
+  animation: shatter 2.2s cubic-bezier(0.42, 0.02, 0.68, 1) forwards;
+  animation-delay: calc((4 - var(--i)) * 50ms);
 }
 
 @keyframes shatter {
@@ -431,16 +431,16 @@
     transform: none;
     opacity: 1;
   }
-  22% {
+  16% {
     transform:
-      translate(calc((var(--i) - 2) * 0.35rem), 0.15rem)
-      rotate(calc(var(--tilt) * 0.4));
+      translate(calc((var(--i) - 2) * 0.4rem), 0.2rem)
+      rotate(calc(var(--tilt) * 0.35));
   }
   100% {
     transform:
-      translate(calc((var(--i) - 2) * 2.1rem), calc(7.5rem + var(--i) * 0.35rem))
-      rotate(calc(var(--tilt) * 2.4));
-    opacity: 0.88;
+      translate(calc((var(--i) - 2) * 5.5rem), 46vh)
+      rotate(calc(var(--tilt) * 3.2));
+    opacity: 0.82;
   }
 }
 

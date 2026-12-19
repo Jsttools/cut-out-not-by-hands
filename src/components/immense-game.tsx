@@ -65,18 +65,15 @@ function easeInOut(t: number): number {
   return x < 0.5 ? 2 * x * x : 1 - ((-2 * x + 2) ** 2) / 2;
 }
 
-function cameraMove(progress: number, impacted: boolean): { zoom: number; x: number; y: number; follow: number } {
-  if (!impacted) {
-    const t = clamp01(progress / WIN_IMPACT);
-    return { zoom: 1.06 + 0.18 * t, x: 0, y: 0, follow: 0.8 };
-  }
+function cameraMove(progress: number, impacted: boolean): { zoom: number; lift: number } {
+  if (!impacted) return { zoom: 1, lift: 0 };
   if (progress < WIN_FOCUS_END) {
     const t = clamp01((progress - WIN_IMPACT) / (WIN_FOCUS_END - WIN_IMPACT));
-    const pull = easeInOut(clamp01(t / 0.7));
-    return { zoom: 1.24 + (2.45 - 1.24) * pull, x: 0, y: 0, follow: 0.8 * (1 - pull) };
+    const pull = easeInOut(clamp01(t / 0.55));
+    return { zoom: 1 + 0.72 * pull, lift: -88 * pull };
   }
-  const t = 1 - (1 - clamp01((progress - WIN_FOCUS_END) / (1 - WIN_FOCUS_END))) ** 3;
-  return { zoom: 2.45 + (0.8 - 2.45) * t, x: 0, y: t * 36, follow: 0 };
+  const t = 1 - (1 - clamp01((progress - WIN_FOCUS_END) / (1 - WIN_FOCUS_END))) ** 2;
+  return { zoom: 1.72 + (1 - 1.72) * t, lift: -88 * (1 - t) };
 }
 
 function makeDust(): Dust[] {
@@ -172,10 +169,10 @@ export function ImmenseGame() {
       return { fromX: 24, fromY: 120, toX: 180, toY: 320 };
     }
     return {
-      fromX: 18,
-      fromY: scene.height * 0.38,
-      toX: feet.left + feet.width / 2 - scene.left,
-      toY: feet.top + feet.height / 2 - scene.top,
+      fromX: 28,
+      fromY: scene.height * 0.46,
+      toX: feet.left + feet.width * 0.5 - scene.left,
+      toY: feet.top + feet.height * 0.78 - scene.top,
     };
   }, []);
 
@@ -261,8 +258,8 @@ export function ImmenseGame() {
       if (win) {
         local += dt;
         if (stage === "flight") {
-          progress = Math.min(WIN_IMPACT, (local / 2.8) * WIN_IMPACT);
-          if (local >= 2.8) {
+          progress = Math.min(WIN_IMPACT, (local / 2.6) * WIN_IMPACT);
+          if (local >= 2.6) {
             impacted = true;
             stage = "focus";
             local = 0;
@@ -271,16 +268,16 @@ export function ImmenseGame() {
             sfxImpact(true);
           }
         } else if (stage === "focus") {
-          progress = WIN_IMPACT + (Math.min(local, 1.3) / 1.3) * (WIN_FOCUS_END - WIN_IMPACT);
-          if (local >= 1.3) {
+          progress = WIN_IMPACT + (Math.min(local, 1.2) / 1.2) * (WIN_FOCUS_END - WIN_IMPACT);
+          if (local >= 1.2) {
             stage = "crash";
             local = 0;
-            trauma = 0.85;
+            trauma = 0.7;
             setDust(makeDust());
           }
         } else {
-          progress = WIN_FOCUS_END + Math.min(1, local / 1.9) * (1 - WIN_FOCUS_END);
-          if (local >= 1.9) {
+          progress = WIN_FOCUS_END + Math.min(1, local / 2.2) * (1 - WIN_FOCUS_END);
+          if (local >= 2.2) {
             setStrike({ progress: 1, trauma: 0, impacted: true });
             finishStrike();
             return;
@@ -436,7 +433,7 @@ export function ImmenseGame() {
   const breaking =
     verdict === true && strike.impacted && (strike.progress >= WIN_BREAK || phase === "fallen");
   const zooming = verdict === true && (phase === "striking" || phase === "fallen");
-  const camera = zooming ? cameraMove(strike.progress, strike.impacted) : { zoom: 1, x: 0, y: 0, follow: 0 };
+  const camera = zooming ? cameraMove(strike.progress, strike.impacted) : { zoom: 1, lift: 0 };
   const shake = strike.trauma * strike.trauma;
   const now = strike.trauma > 0.02 ? performance.now() : 0;
 
@@ -446,9 +443,9 @@ export function ImmenseGame() {
   const eased = verdict ? flightT : 1 - Math.pow(1 - flightT, 3);
   const after = strike.impacted ? clamp01((strike.progress - 0.38) / 0.62) : 0;
   const stoneX = path ? path.fromX + (path.toX - path.fromX) * eased : 0;
-  const arc = Math.sin(flightT * Math.PI) * (verdict ? 52 : 72);
+  const arc = Math.sin(flightT * Math.PI) * (verdict ? 70 : 72);
   const stoneY = path ? path.fromY + (path.toY - path.fromY) * eased - arc : 0;
-  const stoneScale = !strike.impacted ? 0.5 + 0.7 * flightT : verdict ? 1.35 : 1.05 - after * 0.2;
+  const stoneScale = !strike.impacted ? 0.75 + 0.55 * flightT : verdict ? 1.45 : 1.05 - after * 0.2;
   const stoneOpacity =
     phase === "striking" || (verdict === true && phase === "fallen")
       ? strike.progress > 0.01
@@ -459,9 +456,6 @@ export function ImmenseGame() {
             : 1
         : 0
       : 0;
-  const sceneBox = sceneRef.current?.getBoundingClientRect();
-  const followX = sceneBox && path ? (sceneBox.width / 2 - stoneX) * camera.follow : 0;
-  const followY = sceneBox && path ? (sceneBox.height * 0.42 - stoneY) * camera.follow : 0;
   const readingVerse = verdict ? VERSE_45 : VERSE_34;
   const readingCite = verdict ? "Daniel 2:45" : "Daniel 2:34";
 
@@ -519,7 +513,7 @@ export function ImmenseGame() {
                 style={
                   zooming
                     ? {
-                        transform: `translate(${camera.x + followX}px, ${camera.y + followY}px) scale(${camera.zoom})`,
+                        transform: `translateY(${camera.lift}px) scale(${camera.zoom})`,
                         transformOrigin: path ? `${path.toX}px ${path.toY}px` : "50% 82%",
                       }
                     : undefined
@@ -642,6 +636,7 @@ export function ImmenseGame() {
                 </figure>
               ) : null}
 
+              {phase === "playing" ? (
               <div className="power-overlay" data-tray>
                 <ul className="grid grid-cols-1 gap-2">
                   {tray.map((id) => {
@@ -672,6 +667,7 @@ export function ImmenseGame() {
                   <p className="power-hint">Every part is filled. Cut the stone, or drag a name back here.</p>
                 ) : null}
               </div>
+              ) : null}
 
               {phase === "striking" ? (
                 <p className="play-caption">
