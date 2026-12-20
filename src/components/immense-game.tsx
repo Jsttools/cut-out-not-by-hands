@@ -1123,7 +1123,7 @@ function TitleScreen({
             Start
           </button>
           <button type="button" className="help-link" onClick={onHelp}>
-            Help
+            info/language
           </button>
         </div>
         <p className="mt-5 max-w-lg text-lg leading-relaxed text-fg sm:text-xl">
