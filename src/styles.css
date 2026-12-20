@@ -538,8 +538,18 @@
   line-height: 1.45;
 }
 
+.language-control {
+  position: relative;
+  display: inline-block;
+}
+
 .help-screen .language-menu {
-  min-width: 16rem;
+  top: 0;
+  left: calc(100% + 0.7rem);
+  width: max-content;
+  min-width: 11rem;
+  max-width: min(16rem, calc(100vw - 11rem));
+  max-height: min(22rem, 70vh);
 }
 
 .help-screen .language-option {
