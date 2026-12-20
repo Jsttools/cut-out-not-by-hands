@@ -55,6 +55,29 @@ const VERSE_34 =
 
 const IDLE_STRIKE: Strike = { progress: 0, trauma: 0, impacted: false };
 
+const TEXT_SCALE_KEY = "immense-text-scale";
+const TEXT_STEPS = [0.85, 1, 1.15, 1.3, 1.45, 1.6] as const;
+
+function savedTextScale(): number {
+  try {
+    const value = Number(localStorage.getItem(TEXT_SCALE_KEY));
+    const match = TEXT_STEPS.find((step) => Math.abs(step - value) < 0.01);
+    if (match) return match;
+  } catch {
+    /* ignore a blocked store */
+  }
+  return 1;
+}
+
+function applyTextScale(scale: number) {
+  document.documentElement.style.fontSize = `${16 * scale}px`;
+  try {
+    localStorage.setItem(TEXT_SCALE_KEY, String(scale));
+  } catch {
+    /* ignore a blocked store */
+  }
+}
+
 function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
 }
@@ -135,6 +158,7 @@ export function ImmenseGame() {
   } | null>(null);
   const [flightLive, setFlightLive] = useState(false);
   const [best, setBest] = useState<number | null>(null);
+  const [textScale, setTextScale] = useState(1);
   const [lastElapsed, setLastElapsed] = useState<number | null>(null);
   const [verdict, setVerdict] = useState<boolean | null>(null);
   const [strike, setStrike] = useState<Strike>(IDLE_STRIKE);
@@ -162,6 +186,22 @@ export function ImmenseGame() {
   phaseRef.current = phase;
   slotsRef.current = slots;
   selectedRef.current = selected;
+
+  useEffect(() => {
+    const saved = savedTextScale();
+    setTextScale(saved);
+    applyTextScale(saved);
+  }, []);
+
+  const changeText = useCallback((dir: 1 | -1) => {
+    setTextScale((current) => {
+      const index = TEXT_STEPS.findIndex((step) => Math.abs(step - current) < 0.01);
+      const at = index < 0 ? TEXT_STEPS.indexOf(1) : index;
+      const next = TEXT_STEPS[Math.min(TEXT_STEPS.length - 1, Math.max(0, at + dir))] ?? current;
+      applyTextScale(next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     reduceRef.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -542,7 +582,15 @@ export function ImmenseGame() {
       ) : phase === "help" ? (
         <HelpScreen onBack={() => setPhase("title")} />
       ) : phase === "title" ? (
-        <TitleScreen best={best} onBegin={startRound} onHelp={() => setPhase("help")} />
+        <TitleScreen
+          best={best}
+          onBegin={startRound}
+          onHelp={() => setPhase("help")}
+          onLarger={() => changeText(1)}
+          onSmaller={() => changeText(-1)}
+          canLarger={textScale < TEXT_STEPS[TEXT_STEPS.length - 1] - 0.01}
+          canSmaller={textScale > TEXT_STEPS[0] + 0.01}
+        />
       ) : phase === "triumph" || (phase === "fallen" && verdict) ? (
         <FallScreen
           playing={phase === "triumph"}
@@ -1101,31 +1149,46 @@ function TitleScreen({
   best,
   onBegin,
   onHelp,
+  onLarger,
+  onSmaller,
+  canLarger,
+  canSmaller,
 }: {
   best: number | null;
   onBegin: () => void;
   onHelp: () => void;
+  onLarger: () => void;
+  onSmaller: () => void;
+  canLarger: boolean;
+  canSmaller: boolean;
 }) {
   return (
-    <div className="mx-auto grid min-h-screen w-full max-w-6xl grid-cols-[minmax(0,1fr)_9rem] items-center gap-4 px-4 py-8 sm:grid-cols-[minmax(0,1fr)_15rem] md:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12 lg:py-10">
+    <div className="title-screen">
+      <div className="text-tools">
+        <button type="button" className="text-tool" onClick={onLarger} disabled={!canLarger} aria-label="Larger text">
+          +A
+        </button>
+        <button type="button" className="text-tool" onClick={onSmaller} disabled={!canSmaller} aria-label="Smaller text">
+          -A
+        </button>
+        <button type="button" className="help-link" onClick={onHelp}>
+          info/language
+        </button>
+      </div>
+      <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-[minmax(0,1fr)_9rem] items-center gap-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_15rem] md:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
       <div className="max-w-xl">
         <p className="font-display text-sm tracking-widest text-gold uppercase">Five kingdoms</p>
         <h1 className="mt-3 font-display text-4xl leading-tight text-balance sm:text-5xl lg:text-6xl">
           Rise and Fall of an Immense Image
         </h1>
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            className="action rounded-card bg-gold px-8 py-4 font-display text-2xl tracking-wide text-bg"
-            data-testid="begin"
-            onClick={onBegin}
-          >
-            Start
-          </button>
-          <button type="button" className="help-link" onClick={onHelp}>
-            info/language
-          </button>
-        </div>
+        <button
+          type="button"
+          className="action mt-6 rounded-card bg-gold px-8 py-4 font-display text-2xl tracking-wide text-bg"
+          data-testid="begin"
+          onClick={onBegin}
+        >
+          Start
+        </button>
         <p className="mt-5 max-w-lg text-lg leading-relaxed text-fg sm:text-xl">
           Drag each name onto the image. When the timer ends, if the order is correct, see Daniel
           2:34, 45 in action.
@@ -1153,6 +1216,7 @@ function TitleScreen({
           Gold, silver, copper, iron and clay
         </span>
       </button>
+      </div>
     </div>
   );
 }

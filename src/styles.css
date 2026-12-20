@@ -441,6 +441,35 @@
   text-underline-offset: 0.15em;
 }
 
+.title-screen {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+}
+
+.text-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.75rem 1rem 0;
+}
+
+.text-tool {
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: transparent;
+  padding: 0.2rem 0.7rem;
+  color: var(--color-gold);
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+}
+
+.text-tool:disabled {
+  opacity: 0.35;
+}
+
 .help-link {
   border: 1px solid var(--color-line);
   border-radius: 999px;
