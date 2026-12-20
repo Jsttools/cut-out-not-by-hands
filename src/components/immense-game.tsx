@@ -423,12 +423,20 @@ export function ImmenseGame() {
     setSlots(next);
     unlockAudio();
     const correct = POWERS[index]?.id === id;
-    sfxMetal(id, correct);
-    if (correct && isCorrectOrder(next)) sfxMarch();
-    if (reduceRef.current || !from) return;
+    const landed = () => {
+      sfxMetal(id, correct);
+      if (correct && isCorrectOrder(next)) sfxMarch();
+    };
+    if (reduceRef.current || !from) {
+      landed();
+      return;
+    }
     const frame = sceneRef.current?.querySelector(".statue-frame");
     const part = PARTS[index];
-    if (!(frame instanceof HTMLElement) || !part) return;
+    if (!(frame instanceof HTMLElement) || !part) {
+      landed();
+      return;
+    }
     const box = frame.getBoundingClientRect();
     setFlightLive(false);
     setFlight({
@@ -439,6 +447,7 @@ export function ImmenseGame() {
       toY: box.top + box.height * (part.top + part.height / 2),
       key: performance.now(),
     });
+    window.setTimeout(landed, 260);
   }, []);
 
   const lift = useCallback((id: PowerId) => {

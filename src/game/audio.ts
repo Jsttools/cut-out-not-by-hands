@@ -56,20 +56,62 @@ function tone(
   }
 }
 
-const METAL_NOTE: Record<PowerId, number> = {
-  babylon: 523.25,
-  medo: 587.33,
-  greece: 659.25,
-  rome: 783.99,
-  anglo: 880,
+const SNAP: Record<PowerId, { base: number; bright: number }> = {
+  babylon: { base: 392, bright: 0.72 },
+  medo: { base: 740, bright: 1.2 },
+  greece: { base: 494, bright: 0.86 },
+  rome: { base: 294, bright: 1.35 },
+  anglo: { base: 220, bright: 0.48 },
 };
 
-export function sfxMetal(id: PowerId, correct: boolean): void {
-  if (!correct) {
-    tone(146, 0.08, "triangle", 0.04, 0, 88);
-    return;
+function snap(base: number, bright: number, gain: number) {
+  const audio = context();
+  if (!audio) return;
+  if (audio.state === "suspended") void audio.resume().catch(() => {});
+  try {
+    const now = audio.currentTime;
+    const dur = 0.07;
+    const buffer = audio.createBuffer(1, Math.max(1, Math.floor(audio.sampleRate * dur)), audio.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 4;
+    }
+    const noise = audio.createBufferSource();
+    noise.buffer = buffer;
+    const band = audio.createBiquadFilter();
+    band.type = "highpass";
+    band.frequency.value = base * 3;
+    const tick = audio.createGain();
+    tick.gain.setValueAtTime(gain * 0.55, now);
+    tick.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+    noise.connect(band);
+    band.connect(tick);
+    tick.connect(audio.destination);
+    noise.start(now);
+    noise.stop(now + dur);
+
+    [1, 2.41, 5.17, 8.86].forEach((ratio, index) => {
+      const osc = audio.createOscillator();
+      const amp = audio.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(base * ratio, now);
+      const level = gain * bright * (0.42 / (index + 1));
+      amp.gain.setValueAtTime(Math.max(0.0002, level), now);
+      amp.gain.exponentialRampToValueAtTime(0.0001, now + 0.1 + index * 0.018);
+      osc.connect(amp);
+      amp.connect(audio.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    });
+  } catch {
+    /* Ignore a device that refuses to play. */
   }
-  tone(METAL_NOTE[id], 0.18, "sine", 0.04);
+}
+
+export function sfxMetal(id: PowerId, correct: boolean): void {
+  const profile = SNAP[id];
+  const bright = correct ? profile.bright : profile.bright * 0.8;
+  snap(profile.base, bright, correct ? 0.05 : 0.032);
 }
 
 export function sfxMarch(): void {
