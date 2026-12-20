@@ -19,6 +19,7 @@ import {
   type PowerId,
 } from "@/game/powers";
 import { sfxCut, sfxImpact, sfxMarch, sfxMetal, sfxTick, unlockAudio } from "@/game/audio";
+import { lookup, useSetLang, useT } from "@/game/i18n";
 
 type Phase = "intro" | "title" | "help" | "playing" | "reading" | "striking" | "triumph" | "fallen" | "standing";
 
@@ -142,6 +143,7 @@ function makeDust(): Dust[] {
 }
 
 export function ImmenseGame() {
+  const t = useT();
   const [phase, setPhase] = useState<Phase>("intro");
   const [order, setOrder] = useState<PowerId[]>(() => POWERS.map((power) => power.id));
   const [slots, setSlots] = useState<(PowerId | null)[]>(emptySlots);
@@ -612,10 +614,10 @@ export function ImmenseGame() {
           <header className="play-head">
             <div className="min-w-0">
               <p className="font-display text-xs tracking-widest text-gold uppercase">
-                Daniel's image
+                {t("Daniel's image")}
               </p>
               <h1 className="truncate font-display text-lg leading-tight md:text-2xl">
-                Rise and Fall of an Immense Image
+                {t("Rise and Fall of an Immense Image")}
               </h1>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -632,18 +634,18 @@ export function ImmenseGame() {
               </div>
               {phase === "playing" ? (
                 <button type="button" className="action rounded-card bg-gold px-3 py-2 font-display text-sm tracking-wide text-bg" data-testid="cut" onClick={beginStrike}>
-                  Cut the stone
+                  {t("Cut the stone")}
                 </button>
               ) : null}
               {phase === "fallen" || phase === "standing" ? (
                 <button type="button" className="action rounded-card bg-gold px-3 py-2 font-display text-sm tracking-wide text-bg" data-testid="again" onClick={startRound}>
-                  Rise again
+                  {t("Rise again")}
                 </button>
               ) : null}
             </div>
           </header>
 
-          <section className="play-stage" aria-label="The immense image">
+          <section className="play-stage" aria-label={t("The immense image")}>
               <div
                 className="pointer-events-none absolute inset-0"
                 style={{
@@ -755,18 +757,8 @@ export function ImmenseGame() {
                           ["--mask-y" as string]: `${(part.top / (1 - part.height)) * 100}%`,
                         }}
                       />
-                      <span
-                        className="statue-tag"
-                        style={
-                          isFeet
-                            ? {
-                                top: `${metalTop + metalHeight / 2}%`,
-                                right: `calc(${((1 - hit.left) / hit.width) * 100}% + 0.45rem)`,
-                              }
-                            : undefined
-                        }
-                      >
-                        {part.part}
+                      <span className="statue-tag" style={isFeet ? { top: `${metalTop + metalHeight / 2}%`, right: `calc(${((1 - hit.left) / hit.width) * 100}% + 0.45rem)` } : undefined}>
+                        {t(part.part)}
                       </span>
                     </button>
                   );
@@ -782,7 +774,9 @@ export function ImmenseGame() {
                       className="best-mark"
                       style={{ top: `${Math.min(96, Math.max(3, (best / DURATION) * 100))}%` }}
                     >
-                      <span>Best {formatElapsed(best)}</span>
+                      <span>
+                        {t("Best")} {formatElapsed(best)}
+                      </span>
                     </div>
                   </>
                 ) : null}
@@ -825,9 +819,9 @@ export function ImmenseGame() {
               {phase === "reading" ? (
                 <figure className="verse-card" data-testid="verse">
                   <blockquote>
-                    <p>{readingVerse}</p>
+                    <p>{t(readingVerse)}</p>
                   </blockquote>
-                  <figcaption>{readingCite}</figcaption>
+                  <figcaption>{t(readingCite)}</figcaption>
                 </figure>
               ) : null}
 
@@ -852,14 +846,14 @@ export function ImmenseGame() {
                             setSelected((current) => (current === id ? null : id));
                           }}
                         >
-                          {chipLabel(power.id, mode)}
+                          {t(chipLabel(power.id, mode))}
                         </button>
                       </li>
                     );
                   })}
                 </ul>
                 {tray.length === 0 && phase === "playing" ? (
-                  <p className="power-hint">Every part is filled. Cut the stone, or drag a name back here.</p>
+                  <p className="power-hint">{t("Every part is filled. Cut the stone, or drag a name back here.")}</p>
                 ) : null}
               </div>
               ) : null}
@@ -875,7 +869,7 @@ export function ImmenseGame() {
 
       {ghost ? (
         <div className="name-ghost" style={{ left: ghost.x, top: ghost.y }} aria-hidden="true">
-          {chipLabel(ghost.id, mode)}
+          {t(chipLabel(ghost.id, mode))}
         </div>
       ) : null}
       {flight ? (
@@ -885,7 +879,7 @@ export function ImmenseGame() {
           style={{ left: flightLive ? flight.toX : flight.x, top: flightLive ? flight.toY : flight.y }}
           aria-hidden="true"
         >
-          {chipLabel(flight.id, mode)}
+          {t(chipLabel(flight.id, mode))}
         </div>
       ) : null}
     </main>
@@ -911,6 +905,7 @@ function FallScreen({
   onEnded: () => void;
   onAgain: () => void;
 }) {
+  const t = useT();
   const videoRef = useRef<HTMLVideoElement>(null);
   const ended = useRef(false);
   const finish = () => {
@@ -957,12 +952,12 @@ function FallScreen({
         <div className="fall-result">
           <Result slots={slots} best={best} elapsed={elapsed} won mode={mode} />
           <button type="button" className="action mt-3 w-full rounded-card bg-gold px-4 py-2 font-display text-sm tracking-wide text-bg" data-testid="again" onClick={onAgain}>
-            Rise again
+            {t("Rise again")}
           </button>
         </div>
       ) : (
         <button type="button" className="intro-skip" onClick={finish}>
-          Skip
+          {t("Skip")}
         </button>
       )}
     </div>
@@ -970,6 +965,7 @@ function FallScreen({
 }
 
 function IntroScreen({ onDone }: { onDone: () => void }) {
+  const t = useT();
   const done = useRef(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const finish = () => {
@@ -1036,78 +1032,10 @@ const LANGUAGES = [
   ["sw", "Kiswahili"],
 ] as const;
 
-type GoogleTranslateApi = {
-  translate: {
-    TranslateElement: new (
-      options: { pageLanguage: string; autoDisplay: boolean },
-      elementId: string,
-    ) => void;
-  };
-};
-
-declare global {
-  interface Window {
-    google?: GoogleTranslateApi;
-    googleTranslateElementInit?: () => void;
-  }
-}
-
 function LanguageButton({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
-  const pending = useRef<string | null>(null);
-
-  const apply = (code: string) => {
-    const select = document.querySelector<HTMLSelectElement>(".goog-te-combo");
-    if (!select) return false;
-    select.value = code;
-    select.dispatchEvent(new Event("change"));
-    document.body.style.top = "0";
-    return true;
-  };
-
-  const ensureWidget = () => {
-    const host = document.getElementById("google_translate_element");
-    if (!host) return;
-    const start = () => {
-      const google = window.google;
-      if (!google?.translate?.TranslateElement || host.childElementCount > 0) return;
-      new google.translate.TranslateElement({ pageLanguage: "en", autoDisplay: false }, host.id);
-    };
-    window.googleTranslateElementInit = start;
-    if (window.google?.translate?.TranslateElement) {
-      start();
-      return;
-    }
-    if (document.querySelector("script[data-google-translate]")) return;
-    const script = document.createElement("script");
-    script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
-    script.async = true;
-    script.dataset.googleTranslate = "true";
-    document.body.appendChild(script);
-  };
-
-  const choose = (code: string) => {
-    pending.current = code;
-    ensureWidget();
-    if (apply(code)) {
-      pending.current = null;
-      setOpen(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!open) return;
-    ensureWidget();
-    const timer = window.setInterval(() => {
-      const code = pending.current;
-      if (!code) return;
-      if (apply(code)) {
-        pending.current = null;
-        setOpen(false);
-      }
-    }, 300);
-    return () => window.clearInterval(timer);
-  }, [open]);
+  const setLang = useSetLang();
+  const t = useT();
 
   return (
     <div className="language-control">
@@ -1121,13 +1049,21 @@ function LanguageButton({ compact = false }: { compact?: boolean }) {
         aria-controls="language-menu"
         onClick={() => setOpen((value) => !value)}
       >
-        Language
+        {t("Language")}
       </button>
-      <div id="google_translate_element" className="google-translate-host" />
       {open ? (
         <div id="language-menu" className={cx("language-menu", compact && "is-end")} role="menu">
           {LANGUAGES.map(([code, label]) => (
-            <button key={code} type="button" role="menuitem" className="language-option" onClick={() => choose(code)}>
+            <button
+              key={code}
+              type="button"
+              role="menuitem"
+              className="language-option"
+              onClick={() => {
+                setLang(code);
+                setOpen(false);
+              }}
+            >
               {label}
             </button>
           ))}
@@ -1138,16 +1074,17 @@ function LanguageButton({ compact = false }: { compact?: boolean }) {
 }
 
 function HelpScreen({ onBack }: { onBack: () => void }) {
+  const t = useT();
   return (
     <div className="help-screen">
       <button type="button" className="help-back" onClick={onBack}>
-        Back
+        {t("Back")}
       </button>
-      <h1 className="mt-8 font-display text-4xl text-gold sm:text-5xl">Help</h1>
+      <h1 className="mt-8 font-display text-4xl text-gold sm:text-5xl">{t("Help")}</h1>
       <div className="mt-8">
         <LanguageButton />
       </div>
-      <p className="help-note">A language change sends the app’s labels to Google Translate.</p>
+      <p className="help-note">{t("A language change sends the app’s labels to Google Translate.")}</p>
       <SourceLine label="All copyright acknowledged" />
     </div>
   );
@@ -1174,6 +1111,7 @@ function TitleScreen({
   mode: MarchMode;
   onMode: (mode: MarchMode) => void;
 }) {
+  const t = useT();
   return (
     <div className="title-screen">
       <div className="text-tools">
@@ -1184,14 +1122,14 @@ function TitleScreen({
           -A
         </button>
         <button type="button" className="help-link" onClick={onHelp}>
-          info/language
+          {t("info/language")}
         </button>
       </div>
       <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-[minmax(0,1fr)_9rem] items-center gap-4 px-4 py-6 sm:grid-cols-[minmax(0,1fr)_15rem] md:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
       <div className="max-w-xl">
-        <p className="font-display text-sm tracking-widest text-gold uppercase">Five kingdoms</p>
+        <p className="font-display text-sm tracking-widest text-gold uppercase">{t("Five kingdoms")}</p>
         <h1 className="mt-3 font-display text-4xl leading-tight text-balance sm:text-5xl lg:text-6xl">
-          Rise and Fall of an Immense Image
+          {t("Rise and Fall of an Immense Image")}
         </h1>
         <div className="mode-row mt-5" role="group" aria-label="March">
           <button
@@ -1200,7 +1138,7 @@ function TitleScreen({
             aria-pressed={mode === "kingdoms"}
             onClick={() => onMode("kingdoms")}
           >
-            Kingdoms
+            {t("Kingdoms")}
           </button>
           <button
             type="button"
@@ -1208,13 +1146,13 @@ function TitleScreen({
             aria-pressed={mode === "metals"}
             onClick={() => onMode("metals")}
           >
-            Metals
+            {t("Metals")}
           </button>
         </div>
         <p className="mt-2 max-w-lg text-base text-muted">
           {mode === "metals"
-            ? "Match gold, silver, copper, iron, and iron and clay."
-            : "Match the five kingdoms, head to feet."}
+            ? t("Match gold, silver, copper, iron, and iron and clay.")
+            : t("Match the five kingdoms, head to feet.")}
         </p>
         <button
           type="button"
@@ -1222,14 +1160,13 @@ function TitleScreen({
           data-testid="begin"
           onClick={onBegin}
         >
-          Start
+          {t("Start")}
         </button>
         <p className="mt-5 max-w-lg text-lg leading-relaxed text-fg sm:text-xl">
-          Drag each name onto the image. When the timer ends, if the order is correct, see Daniel
-          2:34, 45 in action.
+          {t("Drag each name onto the image. When the timer ends, if the order is correct, see Daniel 2:34, 45 in action.")}
         </p>
         <p className="mt-4 text-base text-muted">
-          {best == null ? "No fall recorded yet." : `Best fall ${formatElapsed(best)}`}
+          {best == null ? t("No fall recorded yet.") : `${t("Best fall")} ${formatElapsed(best)}`}
         </p>
       </div>
       <button
@@ -1248,7 +1185,7 @@ function TitleScreen({
           fetchPriority="high"
         />
         <span className="mt-3 hidden text-center font-display text-xs tracking-widest text-gold uppercase sm:block">
-          Gold, silver, copper, iron and clay
+          {t("Gold, silver, copper, iron and clay")}
         </span>
       </button>
       </div>
@@ -1267,9 +1204,10 @@ const MARCH_DATES = [
 ] as const;
 
 function SourceLine({ label }: { label: string }) {
+  const t = useT();
   return (
     <p className="source-line">
-      {label}
+      {t(label)}
       <a href={IMAGE_SOURCE} target="_blank" rel="noreferrer">
         {IMAGE_SOURCE}
       </a>
@@ -1289,28 +1227,29 @@ function Result({
   won: boolean;
   mode: MarchMode;
 }) {
+  const t = useT();
   return (
     <div className="rounded-card border border-line bg-bg p-4" data-testid="verdict">
-      <h2 className="font-display text-2xl text-gold">{won ? "Correct" : "Out of order"}</h2>
+      <h2 className="font-display text-2xl text-gold">{won ? t("Correct") : t("Out of order")}</h2>
       {won ? (
         <>
-          <p className="mt-2 font-display text-xl text-fg">I completed it</p>
+          <p className="mt-2 font-display text-xl text-fg">{t("I completed it")}</p>
           {elapsed != null ? (
             <p className="mt-1 text-base text-fg">
-              Fall recorded {formatElapsed(elapsed)}
-              {best != null ? ` · Best ${formatElapsed(best)}` : ""}
+              {t("Fall recorded")} {formatElapsed(elapsed)}
+              {best != null ? ` · ${t("Best")} ${formatElapsed(best)}` : ""}
             </p>
           ) : (
-            <p className="mt-1 text-base text-fg">Fall recorded</p>
+            <p className="mt-1 text-base text-fg">{t("Fall recorded")}</p>
           )}
           <button type="button" className="action share-record mt-3" onClick={() => void shareCompletion(elapsed, best)}>
-            Share
+            {t("Share")}
           </button>
           <ol className="march-dates">
             {MARCH_DATES.map(([when, text]) => (
               <li key={when}>
-                <strong>{when}</strong>
-                <span> — {text}</span>
+                <strong>{t(when)}</strong>
+                <span> — {t(text)}</span>
               </li>
             ))}
           </ol>
@@ -1318,7 +1257,7 @@ function Result({
         </>
       ) : (
         <p className="mt-2 text-sm leading-relaxed text-muted">
-          The image did not break. Head to feet was not the true march.
+          {t("The image did not break. Head to feet was not the true march.")}
         </p>
       )}
       <ol className="mt-3 flex flex-col gap-1 text-sm">
@@ -1326,12 +1265,12 @@ function Result({
           const yours = slots[index];
           const truth = POWERS[index]!;
           const correct = yours === truth.id;
-          const yoursLabel = yours ? chipLabel(yours, mode) : "Empty";
-          const truthLabel = chipLabel(truth.id, mode);
+          const yoursLabel = yours ? t(chipLabel(yours, mode)) : t("Empty");
+          const truthLabel = t(chipLabel(truth.id, mode));
           return (
             <li key={part.part} className={correct ? "text-gold" : "text-ember"}>
-              {part.part}: {yoursLabel}
-              {correct ? "" : ` · true ${truthLabel}`}
+              {t(part.part)}: {yoursLabel}
+              {correct ? "" : ` · ${t("true")} ${truthLabel}`}
             </li>
           );
         })}
@@ -1372,23 +1311,24 @@ function completionCard(elapsed: number | null, best: number | null): Promise<Bl
   ctx.strokeRect(48, 48, canvas.width - 96, canvas.height - 96);
   ctx.fillStyle = "#d4a45a";
   ctx.font = "600 72px Cinzel, Palatino, serif";
-  ctx.fillText("I completed it", 96, 220);
+  ctx.fillText(lookup("I completed it"), 96, 220);
   ctx.fillStyle = "#f3ead7";
   ctx.font = "600 40px Source Sans 3, sans-serif";
-  ctx.fillText("Rise and Fall of an Immense Image", 96, 300);
+  ctx.fillText(lookup("Rise and Fall of an Immense Image"), 96, 300);
   ctx.font = "600 36px Source Sans 3, sans-serif";
-  const recorded = elapsed == null ? "Fall recorded" : `Fall recorded ${formatElapsed(elapsed)}`;
-  const bestLine = best == null ? "" : `Best ${formatElapsed(best)}`;
+  const recorded =
+    elapsed == null ? lookup("Fall recorded") : `${lookup("Fall recorded")} ${formatElapsed(elapsed)}`;
+  const bestLine = best == null ? "" : `${lookup("Best")} ${formatElapsed(best)}`;
   ctx.fillText(recorded, 96, 390);
   if (bestLine) ctx.fillText(bestLine, 96, 446);
   POWERS.forEach((power, index) => {
     const y = 560 + index * 110;
     ctx.fillStyle = "#d4a45a";
     ctx.font = "700 34px Source Sans 3, sans-serif";
-    ctx.fillText(PARTS[index]!.part, 96, y);
+    ctx.fillText(lookup(PARTS[index]!.part), 96, y);
     ctx.fillStyle = "#f3ead7";
     ctx.font = "600 32px Source Sans 3, sans-serif";
-    ctx.fillText(`${power.name} · ${power.metal}`, 96, y + 46);
+    ctx.fillText(`${lookup(power.name)} · ${lookup(power.metal)}`, 96, y + 46);
   });
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No image"))), "image/png");

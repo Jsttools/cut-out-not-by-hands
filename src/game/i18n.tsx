@@ -1,0 +1,156 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { PARTS, POWERS } from "@/game/powers";
+
+const KEY = "immense-lang";
+
+export const PHRASES = [
+  "Start",
+  "Skip",
+  "Language",
+  "info/language",
+  "Help",
+  "Back",
+  "Kingdoms",
+  "Metals",
+  "Five kingdoms",
+  "Rise and Fall of an Immense Image",
+  "Daniel's image",
+  "The immense image",
+  "Cut the stone",
+  "Rise again",
+  "Share",
+  "Correct",
+  "Out of order",
+  "I completed it",
+  "Fall recorded",
+  "Best",
+  "Best fall",
+  "No fall recorded yet.",
+  "Empty",
+  "true",
+  "All copyright",
+  "All copyright acknowledged",
+  "Daniel 2:34",
+  "Gold, silver, copper, iron and clay",
+  "Match gold, silver, copper, iron, and iron and clay.",
+  "Match the five kingdoms, head to feet.",
+  "Drag each name onto the image. When the timer ends, if the order is correct, see Daniel 2:34, 45 in action.",
+  "Every part is filled. Cut the stone, or drag a name back here.",
+  "The image did not break. Head to feet was not the true march.",
+  "A language change sends the app’s labels to Google Translate.",
+  "You looked on until a stone was cut out, not by hands, and it struck the image on its feet of iron and of clay and crushed them.",
+  "607 B.C.E.",
+  "Start of Babylon as the world power (Nebuchadnezzar destroys Jerusalem).",
+  "539 B.C.E. (and 537 B.C.E.)",
+  "Medo-Persia conquers Babylon; Cyrus decrees the return of the Jews to Jerusalem.",
+  "331 B.C.E.",
+  "Greece becomes the world power (Alexander the Great conquers Persia).",
+  "63 B.C.E. / 30 B.C.E. (and 70 C.E.)",
+  "Rome begins ruling over Israel / emerges as dominant power; later destroys Jerusalem.",
+  "1914–1918 C.E.",
+  "Anglo-American World Power comes into being during World War I.",
+  ...POWERS.flatMap((power) => [power.name, power.metal]),
+  ...PARTS.map((part) => part.part),
+];
+
+type Dict = Record<string, string>;
+
+type I18nValue = {
+  lang: string;
+  dict: Dict;
+  setLang: (code: string) => void;
+};
+
+const Ctx = createContext<I18nValue>({
+  lang: "en",
+  dict: {},
+  setLang: () => {},
+});
+
+let liveLang = "en";
+let liveDict: Dict = {};
+
+export function lookup(text: string): string {
+  if (!text || liveLang === "en") return text;
+  return liveDict[text] ?? text;
+}
+
+async function translateLine(text: string, lang: string): Promise<string> {
+  const url = new URL("https://translate.googleapis.com/translate_a/single");
+  url.searchParams.set("client", "gtx");
+  url.searchParams.set("sl", "en");
+  url.searchParams.set("tl", lang);
+  url.searchParams.set("dt", "t");
+  url.searchParams.set("q", text);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(String(res.status));
+  const data = (await res.json()) as [[string][]];
+  return data[0].map((part) => part[0]).join("");
+}
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState("en");
+  const [dict, setDict] = useState<Dict>({});
+
+  liveLang = lang;
+  liveDict = dict;
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(KEY);
+      if (saved && saved !== "en") setLangState(saved);
+    } catch {
+      /* ignore a blocked store */
+    }
+  }, []);
+
+  useEffect(() => {
+    if (lang === "en") {
+      setDict({});
+      return;
+    }
+    let cancel = false;
+    const queue = [...new Set(PHRASES)];
+    const next: Dict = {};
+    const worker = async () => {
+      while (queue.length && !cancel) {
+        const phrase = queue.shift();
+        if (!phrase) return;
+        try {
+          next[phrase] = await translateLine(phrase, lang);
+        } catch {
+          next[phrase] = phrase;
+        }
+        if (!cancel) setDict({ ...next });
+      }
+    };
+    void Promise.all(Array.from({ length: 5 }, () => worker()));
+    return () => {
+      cancel = true;
+    };
+  }, [lang]);
+
+  const setLang = (code: string) => {
+    try {
+      localStorage.setItem(KEY, code);
+    } catch {
+      /* ignore a blocked store */
+    }
+    setDict({});
+    setLangState(code);
+  };
+
+  return <Ctx.Provider value={{ lang, dict, setLang }}>{children}</Ctx.Provider>;
+}
+
+export function useT(): (text: string) => string {
+  const { lang, dict } = useContext(Ctx);
+  return (text: string) => {
+    if (!text || lang === "en") return text;
+    return dict[text] ?? text;
+  };
+}
+
+export function useSetLang(): (code: string) => void {
+  return useContext(Ctx).setLang;
+}
