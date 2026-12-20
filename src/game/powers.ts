@@ -63,6 +63,13 @@ export function powerById(id: PowerId) {
   return found;
 }
 
+export type MarchMode = "kingdoms" | "metals";
+
+export function chipLabel(id: PowerId, mode: MarchMode): string {
+  const power = powerById(id);
+  return mode === "metals" ? power.metal : power.name;
+}
+
 export function emptySlots(): (PowerId | null)[] {
   return POWERS.map(() => null);
 }

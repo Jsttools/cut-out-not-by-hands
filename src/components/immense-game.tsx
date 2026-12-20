@@ -13,7 +13,9 @@ import {
   metalClass,
   placeOnImage,
   powerById,
+  chipLabel,
   shufflePowers,
+  type MarchMode,
   type PowerId,
 } from "@/game/powers";
 import { sfxCut, sfxImpact, sfxMarch, sfxMetal, sfxTick, unlockAudio } from "@/game/audio";
@@ -158,6 +160,7 @@ export function ImmenseGame() {
   } | null>(null);
   const [flightLive, setFlightLive] = useState(false);
   const [best, setBest] = useState<number | null>(null);
+  const [mode, setMode] = useState<MarchMode>("kingdoms");
   const [textScale, setTextScale] = useState(1);
   const [lastElapsed, setLastElapsed] = useState<number | null>(null);
   const [verdict, setVerdict] = useState<boolean | null>(null);
@@ -585,6 +588,8 @@ export function ImmenseGame() {
         <TitleScreen
           best={best}
           onBegin={startRound}
+          mode={mode}
+          onMode={setMode}
           onHelp={() => setPhase("help")}
           onLarger={() => changeText(1)}
           onSmaller={() => changeText(-1)}
@@ -597,6 +602,7 @@ export function ImmenseGame() {
           slots={slots}
           best={best}
           elapsed={lastElapsed}
+          mode={mode}
           showResult={phase === "fallen"}
           onEnded={finishStrike}
           onAgain={startRound}
@@ -846,7 +852,7 @@ export function ImmenseGame() {
                             setSelected((current) => (current === id ? null : id));
                           }}
                         >
-                          {power.name}
+                          {chipLabel(power.id, mode)}
                         </button>
                       </li>
                     );
@@ -860,7 +866,7 @@ export function ImmenseGame() {
 
               {phase === "fallen" || phase === "standing" ? (
                 <div className="play-result">
-                  <Result slots={slots} best={best} elapsed={lastElapsed} won={verdict === true} />
+                  <Result slots={slots} best={best} elapsed={lastElapsed} won={verdict === true} mode={mode} />
                 </div>
               ) : null}
             </section>
@@ -869,7 +875,7 @@ export function ImmenseGame() {
 
       {ghost ? (
         <div className="name-ghost" style={{ left: ghost.x, top: ghost.y }} aria-hidden="true">
-          {powerById(ghost.id).name}
+          {chipLabel(ghost.id, mode)}
         </div>
       ) : null}
       {flight ? (
@@ -879,7 +885,7 @@ export function ImmenseGame() {
           style={{ left: flightLive ? flight.toX : flight.x, top: flightLive ? flight.toY : flight.y }}
           aria-hidden="true"
         >
-          {powerById(flight.id).name}
+          {chipLabel(flight.id, mode)}
         </div>
       ) : null}
     </main>
@@ -891,6 +897,7 @@ function FallScreen({
   slots,
   best,
   elapsed,
+  mode,
   showResult,
   onEnded,
   onAgain,
@@ -899,6 +906,7 @@ function FallScreen({
   slots: readonly (PowerId | null)[];
   best: number | null;
   elapsed: number | null;
+  mode: MarchMode;
   showResult: boolean;
   onEnded: () => void;
   onAgain: () => void;
@@ -947,7 +955,7 @@ function FallScreen({
       />
       {showResult ? (
         <div className="fall-result">
-          <Result slots={slots} best={best} elapsed={elapsed} won />
+          <Result slots={slots} best={best} elapsed={elapsed} won mode={mode} />
           <button type="button" className="action mt-3 w-full rounded-card bg-gold px-4 py-2 font-display text-sm tracking-wide text-bg" data-testid="again" onClick={onAgain}>
             Rise again
           </button>
@@ -1153,6 +1161,8 @@ function TitleScreen({
   onSmaller,
   canLarger,
   canSmaller,
+  mode,
+  onMode,
 }: {
   best: number | null;
   onBegin: () => void;
@@ -1161,6 +1171,8 @@ function TitleScreen({
   onSmaller: () => void;
   canLarger: boolean;
   canSmaller: boolean;
+  mode: MarchMode;
+  onMode: (mode: MarchMode) => void;
 }) {
   return (
     <div className="title-screen">
@@ -1181,6 +1193,29 @@ function TitleScreen({
         <h1 className="mt-3 font-display text-4xl leading-tight text-balance sm:text-5xl lg:text-6xl">
           Rise and Fall of an Immense Image
         </h1>
+        <div className="mode-row mt-5" role="group" aria-label="March">
+          <button
+            type="button"
+            className={cx("mode-choice", mode === "kingdoms" && "is-on")}
+            aria-pressed={mode === "kingdoms"}
+            onClick={() => onMode("kingdoms")}
+          >
+            Kingdoms
+          </button>
+          <button
+            type="button"
+            className={cx("mode-choice", mode === "metals" && "is-on")}
+            aria-pressed={mode === "metals"}
+            onClick={() => onMode("metals")}
+          >
+            Metals
+          </button>
+        </div>
+        <p className="mt-2 max-w-lg text-base text-muted">
+          {mode === "metals"
+            ? "Match gold, silver, copper, iron, and iron and clay."
+            : "Match the five kingdoms, head to feet."}
+        </p>
         <button
           type="button"
           className="action mt-6 rounded-card bg-gold px-8 py-4 font-display text-2xl tracking-wide text-bg"
@@ -1246,17 +1281,31 @@ function Result({
   best,
   elapsed,
   won,
+  mode,
 }: {
   slots: readonly (PowerId | null)[];
   best: number | null;
   elapsed: number | null;
   won: boolean;
+  mode: MarchMode;
 }) {
   return (
     <div className="rounded-card border border-line bg-bg p-4" data-testid="verdict">
       <h2 className="font-display text-2xl text-gold">{won ? "Correct" : "Out of order"}</h2>
       {won ? (
         <>
+          <p className="mt-2 font-display text-xl text-fg">I completed it</p>
+          {elapsed != null ? (
+            <p className="mt-1 text-base text-fg">
+              Fall recorded {formatElapsed(elapsed)}
+              {best != null ? ` · Best ${formatElapsed(best)}` : ""}
+            </p>
+          ) : (
+            <p className="mt-1 text-base text-fg">Fall recorded</p>
+          )}
+          <button type="button" className="action share-record mt-3" onClick={() => void shareCompletion(elapsed, best)}>
+            Share
+          </button>
           <ol className="march-dates">
             {MARCH_DATES.map(([when, text]) => (
               <li key={when}>
@@ -1272,25 +1321,76 @@ function Result({
           The image did not break. Head to feet was not the true march.
         </p>
       )}
-      {won && elapsed != null ? (
-        <p className="mt-2 text-sm text-fg">
-          Fell in {formatElapsed(elapsed)}
-          {best != null ? ` · Best ${formatElapsed(best)}` : ""}
-        </p>
-      ) : null}
       <ol className="mt-3 flex flex-col gap-1 text-sm">
         {PARTS.map((part, index) => {
           const yours = slots[index];
           const truth = POWERS[index]!;
           const correct = yours === truth.id;
+          const yoursLabel = yours ? chipLabel(yours, mode) : "Empty";
+          const truthLabel = chipLabel(truth.id, mode);
           return (
             <li key={part.part} className={correct ? "text-gold" : "text-ember"}>
-              {part.part}: {yours ? powerById(yours).name : "Empty"}
-              {correct ? "" : ` · true ${truth.name}`}
+              {part.part}: {yoursLabel}
+              {correct ? "" : ` · true ${truthLabel}`}
             </li>
           );
         })}
       </ol>
     </div>
   );
+}
+
+async function shareCompletion(elapsed: number | null, best: number | null) {
+  const blob = await completionCard(elapsed, best);
+  const file = new File([blob], "i-completed-it.png", { type: "image/png" });
+  try {
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: "I completed it", text: "I completed it" });
+      return;
+    }
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") return;
+  }
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "i-completed-it.png";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function completionCard(elapsed: number | null, best: number | null): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 1350;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return Promise.reject(new Error("No canvas"));
+  ctx.fillStyle = "#100e0c";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = "#d4a45a";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(48, 48, canvas.width - 96, canvas.height - 96);
+  ctx.fillStyle = "#d4a45a";
+  ctx.font = "600 72px Cinzel, Palatino, serif";
+  ctx.fillText("I completed it", 96, 220);
+  ctx.fillStyle = "#f3ead7";
+  ctx.font = "600 40px Source Sans 3, sans-serif";
+  ctx.fillText("Rise and Fall of an Immense Image", 96, 300);
+  ctx.font = "600 36px Source Sans 3, sans-serif";
+  const recorded = elapsed == null ? "Fall recorded" : `Fall recorded ${formatElapsed(elapsed)}`;
+  const bestLine = best == null ? "" : `Best ${formatElapsed(best)}`;
+  ctx.fillText(recorded, 96, 390);
+  if (bestLine) ctx.fillText(bestLine, 96, 446);
+  POWERS.forEach((power, index) => {
+    const y = 560 + index * 110;
+    ctx.fillStyle = "#d4a45a";
+    ctx.font = "700 34px Source Sans 3, sans-serif";
+    ctx.fillText(PARTS[index]!.part, 96, y);
+    ctx.fillStyle = "#f3ead7";
+    ctx.font = "600 32px Source Sans 3, sans-serif";
+    ctx.fillText(`${power.name} · ${power.metal}`, 96, y + 46);
+  });
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No image"))), "image/png");
+  });
 }
