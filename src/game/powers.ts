@@ -63,7 +63,7 @@ export function powerById(id: PowerId) {
   return found;
 }
 
-export type MarchMode = "kingdoms" | "metals";
+export type MarchMode = "kingdoms" | "metals" | "practice";
 
 export function chipLabel(id: PowerId, mode: MarchMode): string {
   const power = powerById(id);

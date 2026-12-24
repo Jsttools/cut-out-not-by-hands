@@ -365,8 +365,26 @@
   filter: drop-shadow(0 0 7px var(--color-ember));
 }
 
-.statue-hit.is-set .statue-tag {
-  color: var(--color-fg);
+.statue-hit.is-hint .statue-metal {
+  filter: drop-shadow(0 0 12px var(--color-gold));
+}
+
+.statue-hint {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 50%;
+  max-width: 92%;
+  transform: translate(-50%, -50%);
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
+  padding: 0.2rem 0.45rem;
+  color: var(--color-gold);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  pointer-events: none;
 }
 
 .intro-screen {

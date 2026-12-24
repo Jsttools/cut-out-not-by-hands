@@ -164,6 +164,7 @@ export function ImmenseGame() {
   const [flightLive, setFlightLive] = useState(false);
   const [best, setBest] = useState<number | null>(null);
   const [mode, setMode] = useState<MarchMode>("kingdoms");
+  const [hints, setHints] = useState<boolean[]>(() => POWERS.map(() => false));
   const [textScale, setTextScale] = useState(1);
   const [lastElapsed, setLastElapsed] = useState<number | null>(null);
   const [verdict, setVerdict] = useState<boolean | null>(null);
@@ -182,6 +183,7 @@ export function ImmenseGame() {
   const reduceRef = useRef(false);
   const sceneRef = useRef<HTMLDivElement>(null);
   const pauseRef = useRef(false);
+  const modeRef = useRef<MarchMode>("kingdoms");
   const seenRef = useRef<Set<PowerId>>(new Set());
   const feetRef = useRef<HTMLButtonElement>(null);
   const dragRef = useRef<{
@@ -195,6 +197,7 @@ export function ImmenseGame() {
   phaseRef.current = phase;
   slotsRef.current = slots;
   selectedRef.current = selected;
+  modeRef.current = mode;
 
   useEffect(() => {
     const saved = savedTextScale();
@@ -297,7 +300,7 @@ export function ImmenseGame() {
   }, [phase]);
 
   useEffect(() => {
-    if (phase !== "playing") return;
+    if (phase !== "playing" || mode === "practice") return;
     let raf = 0;
     let last = performance.now();
     const loop = (now: number) => {
@@ -324,7 +327,7 @@ export function ImmenseGame() {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [phase, beginStrike]);
+  }, [phase, beginStrike, mode]);
 
   useEffect(() => {
     if (phase !== "striking") return;
@@ -425,12 +428,21 @@ export function ImmenseGame() {
 
   const place = useCallback((id: PowerId, index: number, from?: { x: number; y: number }) => {
     if (phaseRef.current !== "playing" || pauseRef.current) return;
+    const correct = POWERS[index]?.id === id;
+    if (modeRef.current === "practice" && !correct) {
+      setHints((current) => current.map((on, i) => (i === index ? true : on)));
+      unlockAudio();
+      sfxMetal(id, false);
+      return;
+    }
     const prev = slotsRef.current;
     const next = placeOnImage(prev, id, index);
     if (next.every((value, i) => value === prev[i])) return;
     setSlots(next);
     unlockAudio();
-    const correct = POWERS[index]?.id === id;
+    if (modeRef.current === "practice") {
+      setHints((current) => current.map((on, i) => (i === index ? false : on)));
+    }
     const teach = correct && !seenRef.current.has(id);
     if (teach) {
       seenRef.current.add(id);
@@ -575,6 +587,7 @@ export function ImmenseGame() {
     setPath(null);
     setLastElapsed(null);
     setLesson(null);
+    setHints(POWERS.map(() => false));
     setPhase("playing");
     unlockAudio();
   }
@@ -648,19 +661,30 @@ export function ImmenseGame() {
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <LanguageButton compact />
-              <div
-                className={cx(
-                  "flex items-center gap-2 rounded-full border px-3 py-2",
-                  urgent ? "border-ember text-ember" : "border-line text-gold",
-                )}
-                aria-live="off"
-              >
-                <Timer className="size-4" aria-hidden="true" />
-                <span className="font-display text-lg tabular-nums">{formatClock(secondsLeft)}</span>
-              </div>
-              {phase === "playing" ? (
+              {mode === "practice" ? (
+                <div className="flex items-center rounded-full border border-line px-3 py-2 font-display text-gold">
+                  {t("Practice")}
+                </div>
+              ) : (
+                <div
+                  className={cx(
+                    "flex items-center gap-2 rounded-full border px-3 py-2",
+                    urgent ? "border-ember text-ember" : "border-line text-gold",
+                  )}
+                  aria-live="off"
+                >
+                  <Timer className="size-4" aria-hidden="true" />
+                  <span className="font-display text-lg tabular-nums">{formatClock(secondsLeft)}</span>
+                </div>
+              )}
+              {phase === "playing" && mode !== "practice" ? (
                 <button type="button" className="action rounded-card bg-gold px-3 py-2 font-display text-sm tracking-wide text-bg" data-testid="cut" onClick={beginStrike} disabled={lesson != null}>
                   {t("Cut the stone")}
+                </button>
+              ) : null}
+              {mode === "practice" && phase === "playing" && isCorrectOrder(slots) && lesson == null ? (
+                <button type="button" className="action rounded-card bg-gold px-3 py-2 font-display text-sm tracking-wide text-bg" onClick={() => setPhase("title")}>
+                  {t("Back")}
                 </button>
               ) : null}
               {phase === "fallen" || phase === "standing" ? (
@@ -728,6 +752,7 @@ export function ImmenseGame() {
                         isFeet && "is-feet",
                         hover === index && "is-hover",
                         id != null && "is-set",
+                        hints[index] && id == null && "is-hint",
                         selected != null && selected === id && "is-hover",
                         judged && correct && "is-right",
                         judged && id != null && !correct && "is-wrong",
@@ -786,11 +811,12 @@ export function ImmenseGame() {
                       <span className="statue-tag" style={isFeet ? { top: `${metalTop + metalHeight / 2}%`, right: `calc(${((1 - hit.left) / hit.width) * 100}% + 0.45rem)` } : undefined}>
                         {t(part.part)}
                       </span>
+                      {hints[index] && id == null ? <span className="statue-hint">{t(truth.name)}</span> : null}
                     </button>
                   );
                 })}
                 {glow ? <span className="finger-glow" style={{ left: glow.x, top: glow.y }} /> : null}
-                {phase === "playing" && best != null ? (
+                {phase === "playing" && mode !== "practice" && best != null ? (
                   <>
                     <div
                       className={cx("pace-mark", DURATION - secondsLeft > best && "is-late")}
@@ -878,7 +904,9 @@ export function ImmenseGame() {
                     );
                   })}
                 </ul>
-                {tray.length === 0 && phase === "playing" ? (
+                {mode === "practice" && isCorrectOrder(slots) ? (
+                  <p className="power-hint">{t("Every part is true.")}</p>
+                ) : tray.length === 0 && phase === "playing" ? (
                   <p className="power-hint">{t("Every part is filled. Cut the stone, or drag a name back here.")}</p>
                 ) : null}
               </div>
@@ -1184,11 +1212,21 @@ function TitleScreen({
           >
             {t("Metals")}
           </button>
+          <button
+            type="button"
+            className={cx("mode-choice", mode === "practice" && "is-on")}
+            aria-pressed={mode === "practice"}
+            onClick={() => onMode("practice")}
+          >
+            {t("Practice")}
+          </button>
         </div>
         <p className="mt-2 max-w-lg text-base text-muted">
-          {mode === "metals"
-            ? t("Match gold, silver, copper, iron, and iron and clay.")
-            : t("Match the five kingdoms, head to feet.")}
+          {mode === "practice"
+            ? t("No timer. A wrong part shows the right name. Try that part again.")
+            : mode === "metals"
+              ? t("Match gold, silver, copper, iron, and iron and clay.")
+              : t("Match the five kingdoms, head to feet.")}
         </p>
         <button
           type="button"
@@ -1199,7 +1237,9 @@ function TitleScreen({
           {t("Start")}
         </button>
         <p className="mt-5 max-w-lg text-lg leading-relaxed text-fg sm:text-xl">
-          {t("Drag each name onto the image. When the timer ends, if the order is correct, see Daniel 2:34, 45 in action.")}
+          {mode === "practice"
+            ? t("Drag each name onto the image. There is no timer and the image does not fall.")
+            : t("Drag each name onto the image. When the timer ends, if the order is correct, see Daniel 2:34, 45 in action.")}
         </p>
         <p className="mt-4 text-base text-muted">
           {best == null ? t("No fall recorded yet.") : `${t("Best fall")} ${formatElapsed(best)}`}
