@@ -169,27 +169,71 @@ function BabylonLesson({ onClose }: { onClose: () => void }) {
 
 function MedoLesson({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const [step, setStep] = useState(0);
-  const [misses, setMisses] = useState(0);
+  const steps = ["Medo-Persia conquers Babylon", "Cyrus' decree"] as const;
+  const [pool, setPool] = useState<string[]>(() => shuffle(steps));
+  const [placed, setPlaced] = useState<(string | null)[]>([null, null]);
+  const [ready, setReady] = useState(false);
   const [shake, setShake] = useState(false);
-  const ready = step >= 2;
+  const tries = useRef(0);
+  const origin = useRef({ x: 0, y: 0, label: "" });
 
-  function tapYear() {
-    if (step !== 0) return;
-    setStep(1);
-  }
-
-  function tapDecree() {
-    if (ready) return;
-    if (step === 0) {
-      const next = misses + 1;
-      setMisses(next);
-      setShake(true);
-      window.setTimeout(() => setShake(false), 420);
-      if (next >= 2) setStep(2);
+  function finish(next: (string | null)[]) {
+    if (next.some((item) => item == null)) return;
+    const ok = next.every((item, index) => item === steps[index]);
+    if (ok) {
+      setReady(true);
       return;
     }
-    setStep(2);
+    tries.current += 1;
+    setShake(true);
+    window.setTimeout(() => {
+      setShake(false);
+      if (tries.current >= 2) {
+        setPlaced([...steps]);
+        setPool([]);
+        setReady(true);
+        return;
+      }
+      setPlaced([null, null]);
+      setPool(shuffle(steps));
+    }, 420);
+  }
+
+  function move(label: string, index: number) {
+    if (ready) return;
+    const next = placed.slice();
+    const from = next.indexOf(label);
+    const occupant = next[index] ?? null;
+    if (from >= 0) next[from] = occupant;
+    next[index] = label;
+    setPlaced(next);
+    setPool((chips) => {
+      const without = chips.filter((chip) => chip !== label);
+      if (from < 0 && occupant) without.push(occupant);
+      if (from >= 0 && occupant) return without.filter((chip) => chip !== occupant);
+      return without;
+    });
+    finish(next);
+  }
+
+  function onChipDown(event: ReactPointerEvent<HTMLButtonElement>, label: string) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    origin.current = { x: event.clientX, y: event.clientY, label };
+  }
+
+  function onChipUp(event: ReactPointerEvent<HTMLButtonElement>, label: string) {
+    if (ready) return;
+    const target = document.elementFromPoint(event.clientX, event.clientY);
+    const slot = target?.closest("[data-step]");
+    if (slot instanceof HTMLElement && slot.dataset.step != null) {
+      move(label, Number(slot.dataset.step));
+      return;
+    }
+    const moved = Math.hypot(event.clientX - origin.current.x, event.clientY - origin.current.y) > 8;
+    if (!moved) {
+      const empty = placed.findIndex((item) => item == null);
+      if (empty >= 0) move(label, empty);
+    }
   }
 
   return (
@@ -199,17 +243,45 @@ function MedoLesson({ onClose }: { onClose: () => void }) {
           "In 539 B.C.E. Medo-Persia conquers Babylon. In 537 B.C.E. Cyrus' decree lets the Jews return to Jerusalem.",
         )}
       </p>
-      <p className="lesson-ask">{t("Tap 539 B.C.E. first, then the decree.")}</p>
-      <div className={step === 0 ? "lesson-gate" : step === 1 ? "lesson-gate is-cracked" : "lesson-gate is-open"}>
+      <p className="lesson-ask">{t("Put these two in the order they happened.")}</p>
+      <ol className="lesson-slots">
+        {placed.map((item, index) => (
+          <li key={index}>
+            <button
+              type="button"
+              data-step={index}
+              className="lesson-slot"
+              onClick={() => {
+                if (!item || ready) return;
+                setPlaced((current) => {
+                  const next = current.slice();
+                  next[index] = null;
+                  return next;
+                });
+                setPool((chips) => (chips.includes(item) ? chips : [...chips, item]));
+              }}
+            >
+              <span>{index + 1}</span>
+              {item ? t(item) : t("Empty")}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div className={ready ? "lesson-gate is-open" : "lesson-gate"}>
         <span className={ready ? "lesson-people is-walking" : "lesson-people"} aria-hidden="true" />
       </div>
       <div className="lesson-pool">
-        <button type="button" className="lesson-chip" onClick={tapYear}>
-          {t("539 B.C.E.")}
-        </button>
-        <button type="button" className="lesson-chip" onClick={tapDecree}>
-          {t("Cyrus' decree")}
-        </button>
+        {pool.map((item) => (
+          <button
+            key={item}
+            type="button"
+            className="lesson-chip"
+            onPointerDown={(event) => onChipDown(event, item)}
+            onPointerUp={(event) => onChipUp(event, item)}
+          >
+            {t(item)}
+          </button>
+        ))}
       </div>
       {ready ? (
         <p className="lesson-result">{t("About 42,360 returned, and the house of Jehovah was to be rebuilt.")}</p>
