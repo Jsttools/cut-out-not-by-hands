@@ -293,9 +293,16 @@ function MedoLesson({ onClose }: { onClose: () => void }) {
 function GreeceLesson({ onClose }: { onClose: () => void }) {
   const t = useT();
   const steps = ["Alexander conquers Persia", "He spares Jerusalem"] as const;
+  const answers = [
+    "After he died the kingdom was split into four parts",
+    "Common Greek became the language of the Christian Greek Scriptures",
+  ] as const;
   const [pool, setPool] = useState<string[]>(() => shuffle(steps));
   const [placed, setPlaced] = useState<(string | null)[]>([null, null]);
-  const [ready, setReady] = useState(false);
+  const [ordered, setOrdered] = useState(false);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [misses, setMisses] = useState(0);
+  const [done, setDone] = useState(false);
   const [shake, setShake] = useState(false);
   const tries = useRef(0);
   const origin = useRef({ x: 0, y: 0, label: "" });
@@ -304,7 +311,7 @@ function GreeceLesson({ onClose }: { onClose: () => void }) {
     if (next.some((item) => item == null)) return;
     const ok = next.every((item, index) => item === steps[index]);
     if (ok) {
-      setReady(true);
+      setOrdered(true);
       return;
     }
     tries.current += 1;
@@ -314,7 +321,7 @@ function GreeceLesson({ onClose }: { onClose: () => void }) {
       if (tries.current >= 2) {
         setPlaced([...steps]);
         setPool([]);
-        setReady(true);
+        setOrdered(true);
         return;
       }
       setPlaced([null, null]);
@@ -323,7 +330,7 @@ function GreeceLesson({ onClose }: { onClose: () => void }) {
   }
 
   function move(label: string, index: number) {
-    if (ready) return;
+    if (ordered) return;
     const next = placed.slice();
     const from = next.indexOf(label);
     const occupant = next[index] ?? null;
@@ -345,7 +352,7 @@ function GreeceLesson({ onClose }: { onClose: () => void }) {
   }
 
   function onChipUp(event: ReactPointerEvent<HTMLButtonElement>, label: string) {
-    if (ready) return;
+    if (ordered) return;
     const target = document.elementFromPoint(event.clientX, event.clientY);
     const slot = target?.closest("[data-step]");
     if (slot instanceof HTMLElement && slot.dataset.step != null) {
@@ -359,34 +366,56 @@ function GreeceLesson({ onClose }: { onClose: () => void }) {
     }
   }
 
+  function pick(label: string, correct: boolean) {
+    if (done) return;
+    if (correct) {
+      const next = chosen.includes(label) ? chosen : [...chosen, label];
+      setChosen(next);
+      if (next.length >= answers.length) setDone(true);
+      return;
+    }
+    const next = misses + 1;
+    setMisses(next);
+    setShake(true);
+    window.setTimeout(() => setShake(false), 420);
+    if (next >= 2) {
+      setChosen([...answers]);
+      setDone(true);
+    }
+  }
+
   return (
-    <LessonFrame id="greece" ready={ready} shake={shake} onClose={onClose}>
+    <LessonFrame id="greece" ready={done} shake={shake} onClose={onClose}>
       <p>{t("In 331 B.C.E. Alexander conquers Persia and spares Jerusalem.")}</p>
-      <p className="lesson-ask">{t("Put these two in the order they happened.")}</p>
-      <ol className="lesson-slots">
-        {placed.map((item, index) => (
-          <li key={index}>
-            <button
-              type="button"
-              data-step={index}
-              className="lesson-slot"
-              onClick={() => {
-                if (!item || ready) return;
-                setPlaced((current) => {
-                  const next = current.slice();
-                  next[index] = null;
-                  return next;
-                });
-                setPool((chips) => (chips.includes(item) ? chips : [...chips, item]));
-              }}
-            >
-              <span>{index + 1}</span>
-              {item ? t(item) : t("Empty")}
-            </button>
-          </li>
-        ))}
-      </ol>
-      {ready ? (
+      <p className="lesson-ask">
+        {ordered ? t("What came from Alexander's conquest?") : t("Put these two in the order they happened.")}
+      </p>
+      {ordered ? null : (
+        <ol className="lesson-slots">
+          {placed.map((item, index) => (
+            <li key={index}>
+              <button
+                type="button"
+                data-step={index}
+                className="lesson-slot"
+                onClick={() => {
+                  if (!item || ordered) return;
+                  setPlaced((current) => {
+                    const next = current.slice();
+                    next[index] = null;
+                    return next;
+                  });
+                  setPool((chips) => (chips.includes(item) ? chips : [...chips, item]));
+                }}
+              >
+                <span>{index + 1}</span>
+                {item ? t(item) : t("Empty")}
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+      {ordered ? (
         <div className="lesson-horns" aria-hidden="true">
           <span />
           <span />
@@ -395,25 +424,31 @@ function GreeceLesson({ onClose }: { onClose: () => void }) {
         </div>
       ) : null}
       <div className="lesson-pool">
-        {pool.map((item) => (
-          <button
-            key={item}
-            type="button"
-            className="lesson-chip"
-            onPointerDown={(event) => onChipDown(event, item)}
-            onPointerUp={(event) => onChipUp(event, item)}
-          >
-            {t(item)}
-          </button>
-        ))}
+        {ordered
+          ? [...answers, "Jerusalem was destroyed"].map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={chosen.includes(item) ? "lesson-chip is-set" : "lesson-chip"}
+                disabled={done}
+                onClick={() => pick(item, (answers as readonly string[]).includes(item))}
+              >
+                {t(item)}
+              </button>
+            ))
+          : pool.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className="lesson-chip"
+                onPointerDown={(event) => onChipDown(event, item)}
+                onPointerUp={(event) => onChipUp(event, item)}
+              >
+                {t(item)}
+              </button>
+            ))}
       </div>
-      {ready ? (
-        <p className="lesson-result">
-          {t(
-            "After he died the kingdom was split into four parts. Common Greek became the language of the Christian Greek Scriptures, which first-century Christians used.",
-          )}
-        </p>
-      ) : null}
+      {done ? <p className="lesson-result">{t("First-century Christians used that common Greek.")}</p> : null}
     </LessonFrame>
   );
 }
