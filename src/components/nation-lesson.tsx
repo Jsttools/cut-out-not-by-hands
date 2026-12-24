@@ -410,7 +410,7 @@ function GreeceLesson({ onClose }: { onClose: () => void }) {
       {ready ? (
         <p className="lesson-result">
           {t(
-            "His kingdom later split into four parts. Common Greek became the language of the Christian Greek Scriptures, which first-century Christians used.",
+            "After he died the kingdom was split into four parts. Common Greek became the language of the Christian Greek Scriptures, which first-century Christians used.",
           )}
         </p>
       ) : null}

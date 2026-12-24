@@ -68,7 +68,7 @@ export const PHRASES = [
   "In 331 B.C.E. Alexander conquers Persia and spares Jerusalem.",
   "Alexander conquers Persia",
   "He spares Jerusalem",
-  "His kingdom later split into four parts. Common Greek became the language of the Christian Greek Scriptures, which first-century Christians used.",
+  "After he died the kingdom was split into four parts. Common Greek became the language of the Christian Greek Scriptures, which first-century Christians used.",
   "Rome rules Israel from 63 B.C.E. In 70 C.E. Titus destroys Jerusalem and the temple.",
   "Flee to the mountains",
   "What happened in 70 C.E.?",
