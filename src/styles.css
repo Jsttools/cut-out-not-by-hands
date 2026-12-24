@@ -917,7 +917,15 @@ body {
   touch-action: none;
 }
 
-.lesson-slot span {
+.lesson-chip.is-set {
+  border-color: var(--color-gold);
+  background: color-mix(in srgb, var(--color-gold) 28%, var(--color-surface));
+}
+
+.lesson-chip.is-wrong {
+  border-color: #b44;
+  background: color-mix(in srgb, #b44 22%, var(--color-surface));
+}
   margin-right: 0.4rem;
   color: var(--color-gold);
 }

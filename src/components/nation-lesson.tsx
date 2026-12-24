@@ -455,9 +455,18 @@ function GreeceLesson({ onClose }: { onClose: () => void }) {
 
 function RomeLesson({ onClose }: { onClose: () => void }) {
   const t = useT();
+  const impact = [
+    "Destroyed Jerusalem and the temple in 70 C.E.",
+    "Persecuted Christians who refused emperor worship",
+  ] as const;
   const [fled, setFled] = useState(false);
   const [closed, setClosed] = useState(false);
-  const [told, setTold] = useState(false);
+  const [impactChosen, setImpactChosen] = useState<string[]>([]);
+  const [impactMisses, setImpactMisses] = useState(0);
+  const [impactDone, setImpactDone] = useState(false);
+  const [roads, setRoads] = useState(false);
+  const [roadMisses, setRoadMisses] = useState(0);
+  const [shake, setShake] = useState(false);
   const ready = fled || closed;
 
   useEffect(() => {
@@ -465,35 +474,99 @@ function RomeLesson({ onClose }: { onClose: () => void }) {
     return () => window.clearTimeout(timer);
   }, []);
 
+  function shakeOnce() {
+    setShake(true);
+    window.setTimeout(() => setShake(false), 420);
+  }
+
+  function pickImpact(label: string, correct: boolean) {
+    if (impactDone) return;
+    if (correct) {
+      const next = impactChosen.includes(label) ? impactChosen : [...impactChosen, label];
+      setImpactChosen(next);
+      if (next.length >= impact.length) setImpactDone(true);
+      return;
+    }
+    const next = impactMisses + 1;
+    setImpactMisses(next);
+    shakeOnce();
+    if (next >= 2) {
+      setImpactChosen([...impact]);
+      setImpactDone(true);
+    }
+  }
+
+  function pickRoads(correct: boolean) {
+    if (roads) return;
+    if (correct) {
+      setRoads(true);
+      return;
+    }
+    const next = roadMisses + 1;
+    setRoadMisses(next);
+    shakeOnce();
+    if (next >= 2) setRoads(true);
+  }
+
   return (
-    <LessonFrame id="rome" ready={ready} onClose={onClose}>
+    <LessonFrame id="rome" ready={roads} shake={shake} onClose={onClose}>
       <p>{t("Rome rules Israel from 63 B.C.E. In 70 C.E. Titus destroys Jerusalem and the temple.")}</p>
       <div className="lesson-city">
         <span className={closed && !fled ? "lesson-ring is-shut" : "lesson-ring"} />
         <span>{t("Jerusalem")}</span>
       </div>
-      <div className="lesson-pool">
-        <button
-          type="button"
-          className="lesson-chip"
-          disabled={ready}
-          onClick={() => {
-            if (!closed) setFled(true);
-          }}
-        >
-          {t("Flee to the mountains")}
-        </button>
-        <button type="button" className="lesson-chip" onClick={() => setTold(true)}>
-          {t("What happened in 70 C.E.?")}
-        </button>
-      </div>
       {ready ? (
-        <p className="lesson-result">
-          {t("Christians who left were spared when Jerusalem and the temple were destroyed.")}
+        <p className="lesson-ask">
+          {impactDone
+            ? t("What helped the good news spread under Rome?")
+            : t("What did Rome do to God's people?")}
         </p>
       ) : null}
-      {told && !ready ? (
-        <p className="lesson-result">{t("The temple was destroyed, and the worship centered on it ended.")}</p>
+      <div className="lesson-pool">
+        {!ready ? (
+          <button
+            type="button"
+            className="lesson-chip"
+            onClick={() => {
+              if (!closed) setFled(true);
+            }}
+          >
+            {t("Flee to the mountains")}
+          </button>
+        ) : null}
+        {ready && !impactDone
+          ? [...impact, "Spared the temple"].map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={impactChosen.includes(item) ? "lesson-chip is-set" : "lesson-chip"}
+                onClick={() => pickImpact(item, (impact as readonly string[]).includes(item))}
+              >
+                {t(item)}
+              </button>
+            ))
+          : null}
+        {impactDone
+          ? ["Roman roads and the peace of the empire", "The temple remaining"].map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={roads && item.startsWith("Roman") ? "lesson-chip is-set" : "lesson-chip"}
+                disabled={roads}
+                onClick={() => pickRoads(item.startsWith("Roman"))}
+              >
+                {t(item)}
+              </button>
+            ))
+          : null}
+      </div>
+      {impactDone ? (
+        <p className="lesson-result">
+          {t("Christians who left were spared. Worship centered on the temple ended.")}
+        </p>
+      ) : null}
+      {roads ? (
+        <p className="lesson-result">{t("Those roads helped the good news reach many people.")}</p>
       ) : null}
     </LessonFrame>
   );
