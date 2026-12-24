@@ -292,27 +292,125 @@ function MedoLesson({ onClose }: { onClose: () => void }) {
 
 function GreeceLesson({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const [split, setSplit] = useState(false);
+  const steps = ["Alexander conquers Persia", "He spares Jerusalem"] as const;
+  const [pool, setPool] = useState<string[]>(() => shuffle(steps));
+  const [placed, setPlaced] = useState<(string | null)[]>([null, null]);
+  const [ready, setReady] = useState(false);
+  const [shake, setShake] = useState(false);
+  const tries = useRef(0);
+  const origin = useRef({ x: 0, y: 0, label: "" });
+
+  function finish(next: (string | null)[]) {
+    if (next.some((item) => item == null)) return;
+    const ok = next.every((item, index) => item === steps[index]);
+    if (ok) {
+      setReady(true);
+      return;
+    }
+    tries.current += 1;
+    setShake(true);
+    window.setTimeout(() => {
+      setShake(false);
+      if (tries.current >= 2) {
+        setPlaced([...steps]);
+        setPool([]);
+        setReady(true);
+        return;
+      }
+      setPlaced([null, null]);
+      setPool(shuffle(steps));
+    }, 420);
+  }
+
+  function move(label: string, index: number) {
+    if (ready) return;
+    const next = placed.slice();
+    const from = next.indexOf(label);
+    const occupant = next[index] ?? null;
+    if (from >= 0) next[from] = occupant;
+    next[index] = label;
+    setPlaced(next);
+    setPool((chips) => {
+      const without = chips.filter((chip) => chip !== label);
+      if (from < 0 && occupant) without.push(occupant);
+      if (from >= 0 && occupant) return without.filter((chip) => chip !== occupant);
+      return without;
+    });
+    finish(next);
+  }
+
+  function onChipDown(event: ReactPointerEvent<HTMLButtonElement>, label: string) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    origin.current = { x: event.clientX, y: event.clientY, label };
+  }
+
+  function onChipUp(event: ReactPointerEvent<HTMLButtonElement>, label: string) {
+    if (ready) return;
+    const target = document.elementFromPoint(event.clientX, event.clientY);
+    const slot = target?.closest("[data-step]");
+    if (slot instanceof HTMLElement && slot.dataset.step != null) {
+      move(label, Number(slot.dataset.step));
+      return;
+    }
+    const moved = Math.hypot(event.clientX - origin.current.x, event.clientY - origin.current.y) > 8;
+    if (!moved) {
+      const empty = placed.findIndex((item) => item == null);
+      if (empty >= 0) move(label, empty);
+    }
+  }
+
   return (
-    <LessonFrame id="greece" ready={split} onClose={onClose}>
+    <LessonFrame id="greece" ready={ready} shake={shake} onClose={onClose}>
       <p>{t("In 331 B.C.E. Alexander conquers Persia and spares Jerusalem.")}</p>
-      <p className="lesson-ask">{t("Tap the horn.")}</p>
-      {split ? (
+      <p className="lesson-ask">{t("Put these two in the order they happened.")}</p>
+      <ol className="lesson-slots">
+        {placed.map((item, index) => (
+          <li key={index}>
+            <button
+              type="button"
+              data-step={index}
+              className="lesson-slot"
+              onClick={() => {
+                if (!item || ready) return;
+                setPlaced((current) => {
+                  const next = current.slice();
+                  next[index] = null;
+                  return next;
+                });
+                setPool((chips) => (chips.includes(item) ? chips : [...chips, item]));
+              }}
+            >
+              <span>{index + 1}</span>
+              {item ? t(item) : t("Empty")}
+            </button>
+          </li>
+        ))}
+      </ol>
+      {ready ? (
         <div className="lesson-horns" aria-hidden="true">
           <span />
           <span />
           <span />
           <span />
         </div>
-      ) : (
-        <button type="button" className="lesson-horn" onClick={() => setSplit(true)}>
-          {t("One kingdom")}
-        </button>
-      )}
-      {split ? (
+      ) : null}
+      <div className="lesson-pool">
+        {pool.map((item) => (
+          <button
+            key={item}
+            type="button"
+            className="lesson-chip"
+            onPointerDown={(event) => onChipDown(event, item)}
+            onPointerUp={(event) => onChipUp(event, item)}
+          >
+            {t(item)}
+          </button>
+        ))}
+      </div>
+      {ready ? (
         <p className="lesson-result">
           {t(
-            "After his death the kingdom splits into four parts. Greek later became the language of the Christian Greek Scriptures.",
+            "His kingdom later split into four parts. Common Greek became the language of the Christian Greek Scriptures, which first-century Christians used.",
           )}
         </p>
       ) : null}
