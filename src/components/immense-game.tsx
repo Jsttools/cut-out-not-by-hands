@@ -20,6 +20,7 @@ import {
 } from "@/game/powers";
 import { sfxCut, sfxImpact, sfxMarch, sfxMetal, sfxTick, unlockAudio } from "@/game/audio";
 import { lookup, useSetLang, useT } from "@/game/i18n";
+import { NationLesson } from "@/components/nation-lesson";
 
 type Phase = "intro" | "title" | "help" | "playing" | "reading" | "striking" | "triumph" | "fallen" | "standing";
 
@@ -169,6 +170,7 @@ export function ImmenseGame() {
   const [strike, setStrike] = useState<Strike>(IDLE_STRIKE);
   const [path, setPath] = useState<Path | null>(null);
   const [dust, setDust] = useState<Dust[]>([]);
+  const [lesson, setLesson] = useState<PowerId | null>(null);
 
   const phaseRef = useRef<Phase>("title");
   const slotsRef = useRef(slots);
@@ -179,6 +181,8 @@ export function ImmenseGame() {
   const finishedRef = useRef(false);
   const reduceRef = useRef(false);
   const sceneRef = useRef<HTMLDivElement>(null);
+  const pauseRef = useRef(false);
+  const seenRef = useRef<Set<PowerId>>(new Set());
   const feetRef = useRef<HTMLButtonElement>(null);
   const dragRef = useRef<{
     id: PowerId;
@@ -264,7 +268,7 @@ export function ImmenseGame() {
   }, []);
 
   const beginStrike = useCallback(() => {
-    if (phaseRef.current !== "playing") return;
+    if (phaseRef.current !== "playing" || pauseRef.current) return;
     const win = isCorrectOrder(slotsRef.current);
     elapsedRef.current = Math.max(0, DURATION - timeRef.current);
     finishedRef.current = false;
@@ -299,7 +303,11 @@ export function ImmenseGame() {
     const loop = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (phaseRef.current !== "playing") return;
+      if (phaseRef.current !== "playing" || pauseRef.current) {
+        if (phaseRef.current !== "playing") return;
+        raf = requestAnimationFrame(loop);
+        return;
+      }
       timeRef.current = Math.max(0, timeRef.current - dt);
       const shown = Math.ceil(timeRef.current);
       if (shown !== lastShown.current) {
@@ -416,16 +424,22 @@ export function ImmenseGame() {
   }, []);
 
   const place = useCallback((id: PowerId, index: number, from?: { x: number; y: number }) => {
-    if (phaseRef.current !== "playing") return;
+    if (phaseRef.current !== "playing" || pauseRef.current) return;
     const prev = slotsRef.current;
     const next = placeOnImage(prev, id, index);
     if (next.every((value, i) => value === prev[i])) return;
     setSlots(next);
     unlockAudio();
     const correct = POWERS[index]?.id === id;
+    const teach = correct && !seenRef.current.has(id);
+    if (teach) {
+      seenRef.current.add(id);
+      pauseRef.current = true;
+    }
     const landed = () => {
       sfxMetal(id, correct);
       if (correct && isCorrectOrder(next)) sfxMarch();
+      if (teach) setLesson(id);
     };
     if (reduceRef.current || !from) {
       landed();
@@ -451,7 +465,7 @@ export function ImmenseGame() {
   }, []);
 
   const lift = useCallback((id: PowerId) => {
-    if (phaseRef.current !== "playing") return;
+    if (phaseRef.current !== "playing" || pauseRef.current) return;
     setSlots((prev) => liftFromImage(prev, id));
   }, []);
 
@@ -489,7 +503,7 @@ export function ImmenseGame() {
       setGhost(null);
       setHover(null);
       setGlow(null);
-      if (phaseRef.current !== "playing") return;
+      if (phaseRef.current !== "playing" || pauseRef.current) return;
       if (!drag.moved) {
         setSelected((current) => (current === drag.id ? null : drag.id));
         return;
@@ -518,7 +532,7 @@ export function ImmenseGame() {
 
   const startDrag = useCallback(
     (event: React.PointerEvent, id: PowerId) => {
-      if (phaseRef.current !== "playing") return;
+      if (phaseRef.current !== "playing" || pauseRef.current) return;
       if (event.button !== 0) return;
       dragRef.current = {
         id,
@@ -546,6 +560,8 @@ export function ImmenseGame() {
     timeRef.current = DURATION;
     lastShown.current = DURATION;
     finishedRef.current = false;
+    pauseRef.current = false;
+    seenRef.current.clear();
     phaseRef.current = "playing";
     setOrder(nextOrder);
     setSlots(emptySlots());
@@ -558,6 +574,7 @@ export function ImmenseGame() {
     setDust([]);
     setPath(null);
     setLastElapsed(null);
+    setLesson(null);
     setPhase("playing");
     unlockAudio();
   }
@@ -642,7 +659,7 @@ export function ImmenseGame() {
                 <span className="font-display text-lg tabular-nums">{formatClock(secondsLeft)}</span>
               </div>
               {phase === "playing" ? (
-                <button type="button" className="action rounded-card bg-gold px-3 py-2 font-display text-sm tracking-wide text-bg" data-testid="cut" onClick={beginStrike}>
+                <button type="button" className="action rounded-card bg-gold px-3 py-2 font-display text-sm tracking-wide text-bg" data-testid="cut" onClick={beginStrike} disabled={lesson != null}>
                   {t("Cut the stone")}
                 </button>
               ) : null}
@@ -727,7 +744,7 @@ export function ImmenseGame() {
                         if (id) startDrag(event, id);
                       }}
                       onPointerUp={(event) => {
-                        if (dragRef.current) return;
+                        if (dragRef.current || pauseRef.current) return;
                         if (phaseRef.current !== "playing") return;
                         const choice = selectedRef.current;
                         if (!choice) return;
@@ -745,7 +762,7 @@ export function ImmenseGame() {
                       onKeyDown={(event) => {
                         if (event.key !== "Enter" && event.key !== " ") return;
                         event.preventDefault();
-                        if (phaseRef.current !== "playing") return;
+                        if (phaseRef.current !== "playing" || pauseRef.current) return;
                         const choice = selectedRef.current;
                         if (choice) {
                           place(choice, index);
@@ -851,7 +868,7 @@ export function ImmenseGame() {
                           onKeyDown={(event) => {
                             if (event.key !== "Enter" && event.key !== " ") return;
                             event.preventDefault();
-                            if (phaseRef.current !== "playing") return;
+                            if (phaseRef.current !== "playing" || pauseRef.current) return;
                             setSelected((current) => (current === id ? null : id));
                           }}
                         >
@@ -865,6 +882,16 @@ export function ImmenseGame() {
                   <p className="power-hint">{t("Every part is filled. Cut the stone, or drag a name back here.")}</p>
                 ) : null}
               </div>
+              ) : null}
+
+              {phase === "playing" && lesson ? (
+                <NationLesson
+                  id={lesson}
+                  onClose={() => {
+                    pauseRef.current = false;
+                    setLesson(null);
+                  }}
+                />
               ) : null}
 
               {phase === "fallen" || phase === "standing" ? (

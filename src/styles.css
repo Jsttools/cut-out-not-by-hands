@@ -822,4 +822,209 @@ body {
   .name-token {
     transition: none;
   }
+
+  .lesson-card.is-shake,
+  .lesson-ring,
+  .lesson-people.is-walking {
+    animation: none;
+  }
+}
+
+.lesson-layer {
+  position: absolute;
+  z-index: 45;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0.75rem;
+  background: color-mix(in srgb, black 46%, transparent);
+}
+
+.lesson-card {
+  width: min(28rem, 100%);
+  max-height: 100%;
+  overflow: auto;
+  border: 1px solid var(--color-gold);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--color-bg) 94%, transparent);
+  padding: 1rem 1rem 0.85rem;
+  color: var(--color-fg);
+  line-height: 1.35;
+}
+
+.lesson-card.is-shake {
+  animation: lesson-shake 0.35s linear;
+}
+
+.lesson-ask {
+  margin-top: 0.55rem;
+  color: var(--color-gold);
+  font-family: var(--font-display);
+}
+
+.lesson-result {
+  margin-top: 0.7rem;
+}
+
+.lesson-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.9rem;
+}
+
+.lesson-link,
+.lesson-skip,
+.lesson-go {
+  border-radius: 0.7rem;
+  padding: 0.45rem 0.75rem;
+  font-family: var(--font-display);
+}
+
+.lesson-link,
+.lesson-skip {
+  border: 1px solid var(--color-line);
+  color: var(--color-fg);
+}
+
+.lesson-go {
+  background: var(--color-gold);
+  color: var(--color-bg);
+}
+
+.lesson-slots,
+.lesson-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.65rem;
+}
+
+.lesson-slots {
+  padding: 0;
+  list-style: none;
+}
+
+.lesson-slot,
+.lesson-chip,
+.lesson-horn {
+  border: 1px solid var(--color-line);
+  border-radius: 0.7rem;
+  background: var(--color-surface);
+  padding: 0.45rem 0.7rem;
+  color: var(--color-fg);
+  touch-action: none;
+}
+
+.lesson-slot span {
+  margin-right: 0.4rem;
+  color: var(--color-gold);
+}
+
+.lesson-gate {
+  display: grid;
+  place-items: center;
+  height: 4.2rem;
+  margin-top: 0.7rem;
+  border: 3px solid var(--color-gold);
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--color-gold) 28%, var(--color-surface));
+}
+
+.lesson-gate.is-cracked {
+  border-style: dashed;
+}
+
+.lesson-gate.is-open {
+  border-color: transparent;
+  background: transparent;
+}
+
+.lesson-people {
+  width: 2.4rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--color-gold);
+  opacity: 0;
+}
+
+.lesson-people.is-walking {
+  opacity: 1;
+  animation: lesson-walk 1.3s ease forwards;
+}
+
+.lesson-horn {
+  min-width: 7rem;
+  margin-top: 0.7rem;
+  border-radius: 40% 60% 50% 50%;
+}
+
+.lesson-horns {
+  display: flex;
+  gap: 0.45rem;
+  margin-top: 0.7rem;
+}
+
+.lesson-horns span {
+  width: 1.1rem;
+  height: 2.4rem;
+  border-radius: 40% 40% 20% 20%;
+  background: var(--color-gold);
+}
+
+.lesson-city {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 6.5rem;
+  margin-top: 0.7rem;
+}
+
+.lesson-ring {
+  position: absolute;
+  width: 5.5rem;
+  height: 5.5rem;
+  border: 3px solid var(--color-gold);
+  border-radius: 50%;
+  animation: lesson-close 6.5s linear forwards;
+}
+
+.lesson-ring.is-shut {
+  transform: scale(0.72);
+  opacity: 1;
+  animation: none;
+}
+
+@keyframes lesson-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-7px);
+  }
+  75% {
+    transform: translateX(7px);
+  }
+}
+
+@keyframes lesson-walk {
+  from {
+    transform: translateX(-1.4rem);
+  }
+  to {
+    transform: translateX(1.4rem);
+  }
+}
+
+@keyframes lesson-close {
+  from {
+    transform: scale(1.35);
+    opacity: 0.35;
+  }
+  to {
+    transform: scale(0.72);
+    opacity: 1;
+  }
 }
