@@ -1004,8 +1004,27 @@ body {
   border-radius: 50%;
 }
 
+.lesson-ring.is-closing {
+  animation: lesson-close 6.5s linear forwards;
+}
+
+.lesson-ring.is-held {
+  animation-play-state: paused;
+}
+
 .lesson-ring.is-shut {
   border-color: #b44;
+  transform: scale(0.78);
+  animation: none;
+}
+
+@keyframes lesson-close {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(0.78);
+  }
 }
 
 @keyframes lesson-shake {

@@ -303,6 +303,7 @@ function GreeceLesson({ onClose }: { onClose: () => void }) {
   const [chosen, setChosen] = useState<string[]>([]);
   const [misses, setMisses] = useState(0);
   const [done, setDone] = useState(false);
+  const [missed, setMissed] = useState<string | null>(null);
   const [shake, setShake] = useState(false);
   const tries = useRef(0);
   const origin = useRef({ x: 0, y: 0, label: "" });
@@ -376,8 +377,12 @@ function GreeceLesson({ onClose }: { onClose: () => void }) {
     }
     const next = misses + 1;
     setMisses(next);
+    setMissed(label);
     setShake(true);
-    window.setTimeout(() => setShake(false), 420);
+    window.setTimeout(() => {
+      setShake(false);
+      setMissed(null);
+    }, 420);
     if (next >= 2) {
       setChosen([...answers]);
       setDone(true);
@@ -429,7 +434,9 @@ function GreeceLesson({ onClose }: { onClose: () => void }) {
               <button
                 key={item}
                 type="button"
-                className={chosen.includes(item) ? "lesson-chip is-set" : "lesson-chip"}
+                className={
+                  chosen.includes(item) ? "lesson-chip is-set" : missed === item ? "lesson-chip is-wrong" : "lesson-chip"
+                }
                 disabled={done}
                 onClick={() => pick(item, (answers as readonly string[]).includes(item))}
               >
@@ -466,17 +473,23 @@ function RomeLesson({ onClose }: { onClose: () => void }) {
   const [impactDone, setImpactDone] = useState(false);
   const [roads, setRoads] = useState(false);
   const [roadMisses, setRoadMisses] = useState(0);
+  const [missed, setMissed] = useState<string | null>(null);
   const [shake, setShake] = useState(false);
   const ready = fled || closed;
+  const late = closed && !fled;
 
   useEffect(() => {
     const timer = window.setTimeout(() => setClosed(true), 6500);
     return () => window.clearTimeout(timer);
   }, []);
 
-  function shakeOnce() {
+  function shakeOnce(label: string) {
+    setMissed(label);
     setShake(true);
-    window.setTimeout(() => setShake(false), 420);
+    window.setTimeout(() => {
+      setShake(false);
+      setMissed(null);
+    }, 420);
   }
 
   function pickImpact(label: string, correct: boolean) {
@@ -489,14 +502,14 @@ function RomeLesson({ onClose }: { onClose: () => void }) {
     }
     const next = impactMisses + 1;
     setImpactMisses(next);
-    shakeOnce();
+    shakeOnce(label);
     if (next >= 2) {
       setImpactChosen([...impact]);
       setImpactDone(true);
     }
   }
 
-  function pickRoads(correct: boolean) {
+  function pickRoads(label: string, correct: boolean) {
     if (roads) return;
     if (correct) {
       setRoads(true);
@@ -504,33 +517,32 @@ function RomeLesson({ onClose }: { onClose: () => void }) {
     }
     const next = roadMisses + 1;
     setRoadMisses(next);
-    shakeOnce();
+    shakeOnce(label);
     if (next >= 2) setRoads(true);
   }
+
+  const ringClass = late ? "lesson-ring is-shut" : fled ? "lesson-ring is-closing is-held" : "lesson-ring is-closing";
 
   return (
     <LessonFrame id="rome" ready={roads} shake={shake} onClose={onClose}>
       <p>{t("Rome rules Israel from 63 B.C.E. In 70 C.E. Titus destroys Jerusalem and the temple.")}</p>
       <div className="lesson-city">
-        <span className={closed && !fled ? "lesson-ring is-shut" : "lesson-ring"} />
+        <span className={ringClass} />
         <span>{t("Jerusalem")}</span>
       </div>
+      {late ? <p className="lesson-result">{t("Too late. Jerusalem was shut in.")}</p> : null}
       {ready ? (
         <p className="lesson-ask">
           {impactDone
             ? t("What helped the good news spread under Rome?")
             : t("What did Rome do to God's people?")}
         </p>
-      ) : null}
+      ) : (
+        <p className="lesson-ask">{t("Flee before the ring closes.")}</p>
+      )}
       <div className="lesson-pool">
         {!ready ? (
-          <button
-            type="button"
-            className="lesson-chip"
-            onClick={() => {
-              if (!closed) setFled(true);
-            }}
-          >
+          <button type="button" className="lesson-chip" onClick={() => setFled(true)}>
             {t("Flee to the mountains")}
           </button>
         ) : null}
@@ -539,7 +551,13 @@ function RomeLesson({ onClose }: { onClose: () => void }) {
               <button
                 key={item}
                 type="button"
-                className={impactChosen.includes(item) ? "lesson-chip is-set" : "lesson-chip"}
+                className={
+                  impactChosen.includes(item)
+                    ? "lesson-chip is-set"
+                    : missed === item
+                      ? "lesson-chip is-wrong"
+                      : "lesson-chip"
+                }
                 onClick={() => pickImpact(item, (impact as readonly string[]).includes(item))}
               >
                 {t(item)}
@@ -551,9 +569,15 @@ function RomeLesson({ onClose }: { onClose: () => void }) {
               <button
                 key={item}
                 type="button"
-                className={roads && item.startsWith("Roman") ? "lesson-chip is-set" : "lesson-chip"}
+                className={
+                  roads && item.startsWith("Roman")
+                    ? "lesson-chip is-set"
+                    : missed === item
+                      ? "lesson-chip is-wrong"
+                      : "lesson-chip"
+                }
                 disabled={roads}
-                onClick={() => pickRoads(item.startsWith("Roman"))}
+                onClick={() => pickRoads(item, item.startsWith("Roman"))}
               >
                 {t(item)}
               </button>
@@ -562,7 +586,9 @@ function RomeLesson({ onClose }: { onClose: () => void }) {
       </div>
       {impactDone ? (
         <p className="lesson-result">
-          {t("Christians who left were spared. Worship centered on the temple ended.")}
+          {fled
+            ? t("Christians who left were spared. Worship centered on the temple ended.")
+            : t("Worship centered on the temple ended.")}
         </p>
       ) : null}
       {roads ? (
@@ -577,41 +603,90 @@ function AngloLesson({ onClose }: { onClose: () => void }) {
   const [tries, setTries] = useState(0);
   const [right, setRight] = useState(false);
   const [told, setTold] = useState(false);
+  const [opposed, setOpposed] = useState(false);
+  const [, setOpposeTries] = useState(0);
+  const [missed, setMissed] = useState<string | null>(null);
   const [shake, setShake] = useState(false);
-  const ready = right || tries >= 2;
+  const firstDone = right || tries >= 2;
+  const done = opposed;
+
+  function markWrong(label: string) {
+    setMissed(label);
+    setShake(true);
+    window.setTimeout(() => {
+      setShake(false);
+      setMissed(null);
+    }, 420);
+  }
 
   function choose(correct: boolean) {
-    if (ready) return;
+    if (firstDone) return;
     if (correct) {
       setRight(true);
       return;
     }
-    setShake(true);
+    markWrong("Another human empire");
     setTries((count) => count + 1);
-    window.setTimeout(() => setShake(false), 420);
+  }
+
+  function chooseOpposed(correct: boolean) {
+    if (done) return;
+    if (correct) {
+      setOpposed(true);
+      return;
+    }
+    markWrong("Left the preaching alone");
+    setOpposeTries((count) => {
+      if (count + 1 >= 2) setOpposed(true);
+      return count + 1;
+    });
+  }
+
+  function chipClass(label: string, set: boolean) {
+    if (set) return "lesson-chip is-set";
+    if (missed === label) return "lesson-chip is-wrong";
+    return "lesson-chip";
   }
 
   return (
-    <LessonFrame id="anglo" ready={ready} shake={shake} onClose={onClose}>
+    <LessonFrame id="anglo" ready={done} shake={shake} onClose={onClose}>
       <p>
         {t("During 1914–1918 this world power comes into being. In 1914 God's Kingdom begins to rule.")}
       </p>
-      <p className="lesson-ask">{t("What began in 1914?")}</p>
+      <p className="lesson-ask">
+        {firstDone ? t("What did this power do to the preaching?") : t("What began in 1914?")}
+      </p>
       <div className="lesson-pool">
-        <button type="button" className="lesson-chip" onClick={() => choose(false)}>
-          {t("Another human empire")}
-        </button>
-        <button type="button" className="lesson-chip" onClick={() => choose(true)}>
-          {t("God's Kingdom begins to rule")}
-        </button>
-        <button type="button" className="lesson-chip" onClick={() => setTold(true)}>
-          {t("What changed in 1914?")}
-        </button>
+        {firstDone ? (
+          <>
+            <button type="button" className={chipClass("Opposed the preaching", opposed)} disabled={done} onClick={() => chooseOpposed(true)}>
+              {t("Opposed the preaching")}
+            </button>
+            <button type="button" className={chipClass("Left the preaching alone", false)} disabled={done} onClick={() => chooseOpposed(false)}>
+              {t("Left the preaching alone")}
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className={chipClass("Another human empire", false)} onClick={() => choose(false)}>
+              {t("Another human empire")}
+            </button>
+            <button type="button" className={chipClass("God's Kingdom begins to rule", right)} onClick={() => choose(true)}>
+              {t("God's Kingdom begins to rule")}
+            </button>
+            <button type="button" className="lesson-chip" onClick={() => setTold(true)}>
+              {t("What changed in 1914?")}
+            </button>
+          </>
+        )}
       </div>
       {told ? (
         <p className="lesson-result">{t("The good news of that Kingdom was to be preached.")}</p>
       ) : null}
-      {ready ? (
+      {firstDone && tries >= 2 && !right ? (
+        <p className="lesson-result">{t("God's Kingdom begins to rule")}</p>
+      ) : null}
+      {done ? (
         <p className="lesson-result">
           {t("During the 1914–1918 war this power also opposed that preaching.")}
         </p>
