@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { sfxBuzz, sfxPing, unlockAudio } from "@/game/audio";
 import { useT } from "@/game/i18n";
 import type { PowerId } from "@/game/powers";
 
@@ -494,12 +495,15 @@ function RomeLesson({ onClose }: { onClose: () => void }) {
 
   function pickImpact(label: string, correct: boolean) {
     if (impactDone) return;
+    unlockAudio();
     if (correct) {
+      sfxPing();
       const next = impactChosen.includes(label) ? impactChosen : [...impactChosen, label];
       setImpactChosen(next);
       if (next.length >= impact.length) setImpactDone(true);
       return;
     }
+    sfxBuzz();
     const next = impactMisses + 1;
     setImpactMisses(next);
     shakeOnce(label);
@@ -511,10 +515,13 @@ function RomeLesson({ onClose }: { onClose: () => void }) {
 
   function pickRoads(label: string, correct: boolean) {
     if (roads) return;
+    unlockAudio();
     if (correct) {
+      sfxPing();
       setRoads(true);
       return;
     }
+    sfxBuzz();
     const next = roadMisses + 1;
     setRoadMisses(next);
     shakeOnce(label);
@@ -527,7 +534,10 @@ function RomeLesson({ onClose }: { onClose: () => void }) {
     <LessonFrame id="rome" ready={roads} shake={shake} onClose={onClose}>
       <p>{t("Rome rules Israel from 63 B.C.E. In 70 C.E. Titus destroys Jerusalem and the temple.")}</p>
       <div className="lesson-city">
-        <span className={ringClass} />
+        <svg className={ringClass} viewBox="0 0 100 100" aria-hidden="true">
+          <circle className="lesson-ring-track" cx="50" cy="50" r="42" />
+          <circle className="lesson-ring-bar" cx="50" cy="50" r="42" />
+        </svg>
         <span>{t("Jerusalem")}</span>
       </div>
       {late ? <p className="lesson-result">{t("Too late. Jerusalem was shut in.")}</p> : null}
@@ -542,7 +552,15 @@ function RomeLesson({ onClose }: { onClose: () => void }) {
       )}
       <div className="lesson-pool">
         {!ready ? (
-          <button type="button" className="lesson-chip" onClick={() => setFled(true)}>
+          <button
+            type="button"
+            className="lesson-chip"
+            onClick={() => {
+              setFled(true);
+              unlockAudio();
+              sfxPing();
+            }}
+          >
             {t("Flee to the mountains")}
           </button>
         ) : null}

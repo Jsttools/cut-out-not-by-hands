@@ -842,7 +842,7 @@ body {
   }
 
   .lesson-card.is-shake,
-  .lesson-ring,
+  .lesson-ring-bar,
   .lesson-people.is-walking {
     animation: none;
   }
@@ -1010,38 +1010,60 @@ body {
   position: relative;
   display: grid;
   place-items: center;
-  height: 4.6rem;
+  height: 6.6rem;
   margin-top: 0.55rem;
+}
+
+.lesson-city > span {
+  position: relative;
+  z-index: 1;
+  color: var(--color-gold);
+  font-weight: 700;
 }
 
 .lesson-ring {
   position: absolute;
-  width: 4.4rem;
-  height: 4.4rem;
-  border: 3px solid var(--color-gold);
-  border-radius: 50%;
+  width: 6.1rem;
+  height: 6.1rem;
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--color-gold) 75%, transparent));
 }
 
-.lesson-ring.is-closing {
-  animation: lesson-close 6.5s linear forwards;
+.lesson-ring-track,
+.lesson-ring-bar {
+  fill: none;
+  stroke-width: 8;
 }
 
-.lesson-ring.is-held {
+.lesson-ring-track {
+  stroke: color-mix(in srgb, var(--color-gold) 34%, transparent);
+}
+
+.lesson-ring-bar {
+  stroke: #f0c56a;
+  stroke-linecap: round;
+  stroke-dasharray: 264;
+  stroke-dashoffset: 0;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+
+.lesson-ring.is-closing .lesson-ring-bar {
+  animation: lesson-drain 6.5s linear forwards;
+}
+
+.lesson-ring.is-held .lesson-ring-bar {
   animation-play-state: paused;
 }
 
-.lesson-ring.is-shut {
-  border-color: #b44;
-  transform: scale(0.78);
+.lesson-ring.is-shut .lesson-ring-bar {
+  stroke: #c44;
+  stroke-dashoffset: 264;
   animation: none;
 }
 
-@keyframes lesson-close {
-  from {
-    transform: scale(1);
-  }
+@keyframes lesson-drain {
   to {
-    transform: scale(0.78);
+    stroke-dashoffset: 264;
   }
 }
 

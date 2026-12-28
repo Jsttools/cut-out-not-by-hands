@@ -141,3 +141,14 @@ export function sfxImpact(win: boolean): void {
   tone(98, 0.4, "sine", 0.06, 0, 52);
   tone(64, 0.45, "triangle", 0.04, 0.06);
 }
+
+export function sfxPing(): void {
+  tone(784, 0.09, "sine", 0.05);
+  tone(1174.66, 0.16, "sine", 0.042, 0.06);
+  tone(1568, 0.18, "triangle", 0.028, 0.12);
+}
+
+export function sfxBuzz(): void {
+  tone(164, 0.09, "square", 0.03, 0, 110);
+  tone(98, 0.12, "sawtooth", 0.02, 0.03);
+}
