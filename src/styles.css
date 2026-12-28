@@ -387,6 +387,20 @@
   pointer-events: none;
 }
 
+.part-replay {
+  position: absolute;
+  z-index: 22;
+  transform: translate(-108%, 0.25rem);
+  border: 1px solid var(--color-gold);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
+  padding: 0.15rem 0.5rem;
+  color: var(--color-gold);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+
 .intro-screen {
   display: grid;
   min-height: 100vh;

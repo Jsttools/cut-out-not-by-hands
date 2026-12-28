@@ -172,6 +172,7 @@ export function ImmenseGame() {
   const [path, setPath] = useState<Path | null>(null);
   const [dust, setDust] = useState<Dust[]>([]);
   const [lesson, setLesson] = useState<PowerId | null>(null);
+  const [seen, setSeen] = useState<PowerId[]>([]);
 
   const phaseRef = useRef<Phase>("title");
   const slotsRef = useRef(slots);
@@ -446,6 +447,7 @@ export function ImmenseGame() {
     const teach = correct && !seenRef.current.has(id);
     if (teach) {
       seenRef.current.add(id);
+      setSeen((current) => (current.includes(id) ? current : [...current, id]));
       pauseRef.current = true;
     }
     const landed = () => {
@@ -574,6 +576,7 @@ export function ImmenseGame() {
     finishedRef.current = false;
     pauseRef.current = false;
     seenRef.current.clear();
+    setSeen([]);
     phaseRef.current = "playing";
     setOrder(nextOrder);
     setSlots(emptySlots());
@@ -812,6 +815,33 @@ export function ImmenseGame() {
                         {t(part.part)}
                       </span>
                       {hints[index] && id == null ? <span className="statue-hint">{t(truth.name)}</span> : null}
+                    </button>
+                  );
+                })}
+                {PARTS.map((part, index) => {
+                  const truth = POWERS[index]!;
+                  const filled = slots[index] === truth.id && seen.includes(truth.id) && phase === "playing" && lesson == null;
+                  if (!filled) return null;
+                  const isFeet = index === PARTS.length - 1;
+                  const hit = isFeet
+                    ? { top: 0.8, height: 0.24, left: -0.18, width: 1.36 }
+                    : { top: part.top, height: part.height, left: 0, width: 1 };
+                  return (
+                    <button
+                      key={`replay-${part.part}`}
+                      type="button"
+                      className="part-replay"
+                      style={{
+                        top: `${hit.top * 100}%`,
+                        left: `${(hit.left + hit.width) * 100}%`,
+                      }}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={() => {
+                        pauseRef.current = true;
+                        setLesson(truth.id);
+                      }}
+                    >
+                      {t("Replay")}
                     </button>
                   );
                 })}

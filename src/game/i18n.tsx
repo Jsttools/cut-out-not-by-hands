@@ -55,6 +55,7 @@ export const PHRASES = [
   "Anglo-American World Power comes into being during World War I.",
   "Learn more",
   "Continue",
+  "Replay",
   "Empty",
   "Jerusalem",
   "One kingdom",

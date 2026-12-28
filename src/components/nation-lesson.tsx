@@ -67,10 +67,13 @@ function BabylonLesson({ onClose }: { onClose: () => void }) {
   function finish(next: (string | null)[]) {
     if (next.some((item) => item == null)) return;
     const ok = next.every((item, index) => item === steps[index]);
+    unlockAudio();
     if (ok) {
+      sfxPing();
       setReady(true);
       return;
     }
+    sfxBuzz();
     tries.current += 1;
     setShake(true);
     window.setTimeout(() => {
@@ -181,10 +184,13 @@ function MedoLesson({ onClose }: { onClose: () => void }) {
   function finish(next: (string | null)[]) {
     if (next.some((item) => item == null)) return;
     const ok = next.every((item, index) => item === steps[index]);
+    unlockAudio();
     if (ok) {
+      sfxPing();
       setReady(true);
       return;
     }
+    sfxBuzz();
     tries.current += 1;
     setShake(true);
     window.setTimeout(() => {
@@ -312,10 +318,13 @@ function GreeceLesson({ onClose }: { onClose: () => void }) {
   function finish(next: (string | null)[]) {
     if (next.some((item) => item == null)) return;
     const ok = next.every((item, index) => item === steps[index]);
+    unlockAudio();
     if (ok) {
+      sfxPing();
       setOrdered(true);
       return;
     }
+    sfxBuzz();
     tries.current += 1;
     setShake(true);
     window.setTimeout(() => {
@@ -370,12 +379,15 @@ function GreeceLesson({ onClose }: { onClose: () => void }) {
 
   function pick(label: string, correct: boolean) {
     if (done) return;
+    unlockAudio();
     if (correct) {
+      sfxPing();
       const next = chosen.includes(label) ? chosen : [...chosen, label];
       setChosen(next);
       if (next.length >= answers.length) setDone(true);
       return;
     }
+    sfxBuzz();
     const next = misses + 1;
     setMisses(next);
     setMissed(label);
@@ -639,20 +651,26 @@ function AngloLesson({ onClose }: { onClose: () => void }) {
 
   function choose(correct: boolean) {
     if (firstDone) return;
+    unlockAudio();
     if (correct) {
+      sfxPing();
       setRight(true);
       return;
     }
+    sfxBuzz();
     markWrong("Another human empire");
     setTries((count) => count + 1);
   }
 
   function chooseOpposed(correct: boolean) {
     if (done) return;
+    unlockAudio();
     if (correct) {
+      sfxPing();
       setOpposed(true);
       return;
     }
+    sfxBuzz();
     markWrong("Left the preaching alone");
     setOpposeTries((count) => {
       if (count + 1 >= 2) setOpposed(true);
